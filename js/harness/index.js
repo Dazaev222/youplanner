@@ -205,6 +205,7 @@ export function mountHarness({ onBack } = {}) {
   let accessView = null;
   let resubscribeScheduled = false;
   const unsubscribes = [];
+  const listeners = [];
   // Модель ленты: команды по commandId, статусы по execution/result.
   const feed = { commands: new Map(), executions: new Map(), results: new Map() };
   const statusNodes = new Map();   // commandId → узел статуса в карточке
@@ -902,8 +903,6 @@ export function mountHarness({ onBack } = {}) {
   }
 
   /* --- Проводка событий ------------------------------------------------------------------------- */
-
-  const listeners = [];
 
   function bind(target, type, handler, options) {
     if (!target || typeof target.addEventListener !== 'function') return;
