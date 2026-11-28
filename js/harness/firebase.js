@@ -10,7 +10,12 @@
    библиотеки, CSP script-src 'self', без CDN) — поэтому протокол говорим
    напрямую через REST. Это ровно то, что разрешает контракт §6:
    «SDK transaction ЛИБО REST-пара GET ?x-firebase-etag=true → PUT/PATCH c
-   If-Match». Решение владельца — PATCH {decision, decidedAt} с If-Match.
+   If-Match». PUT политики доступа идёт с If-Match.
+    Решение владельца — PATCH {decision, decidedAt} БЕЗ If-Match: RTDB REST
+    не поддерживает If-Match для PATCH (проверено 2026-11-14), одноразовость
+    и срок гарантируют Правила. Поэтому 412 на решении сервер не шлёт; ветка
+    'conflict' в approvals.js остаётся защитной (иной транспорт или поддержка
+    If-Match на PATCH в будущем).
 
    Пути (CONTRACT-0.5 §3, §10 access-v1):
      bridge/commands/{ownerUid}/{deviceId}/{commandId}   — create-only владелец
@@ -136,8 +141,10 @@ export function createHarnessFirebase({ config, fetchImpl, storage, now }) {
     const status = error.status || (err && err.status) || 0;
     let code = 'unknown';
     if (error.name === 'AbortError') {
-      // Таймаут или аборт: сеть недоказана, но запрос результата не имеет.
-      code = 'network';
+      // Таймаут или аборт: запрос мог дойти до сервера, а ответ потерян, —
+      // исход НЕИЗВЕСТЕН. Не 'network' (запрос не ушёл): верхний уровень по
+      // 'timeout' перечитывает запись, а не объявляет «не записано».
+      code = 'timeout';
       error.message = 'запрос прерван по таймауту';
     } else if (error.name === 'TypeError' || /Failed to fetch|NetworkError|нет сети/i.test(error.message || '')) {
       code = 'network';
@@ -152,6 +159,7 @@ export function createHarnessFirebase({ config, fetchImpl, storage, now }) {
     }
     const mapped = {
       network: 'Нет связи с Firebase. Проверьте интернет и попробуйте ещё раз.',
+      timeout: 'Ответ не получен вовремя — результат неизвестен, нужна сверка с сервером.',
       auth: 'Сессия недействительна — войдите снова.',
       denied: 'Правила базы отклонили операцию для этого аккаунта.',
       conflict: 'Запись изменена параллельно (версия не совпала).',

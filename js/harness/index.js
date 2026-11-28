@@ -84,6 +84,63 @@ function writeStorage(storage, key, value) {
   }
 }
 
+// Чтение/решение approvals всегда через актуальные сессию и токен; ошибка
+// нормализуется адаптером. Ответы прошлой сессии отсекаются generation-гвардом:
+// сессия сменилась до записи — запись не уходит, после записи — исход
+// неизвестен. Оба случая это code 'timeout' (approvals.js перечитывает запись).
+// Вынесено из mountHarness, чтобы тестироваться без DOM; getters вместо
+// значений, потому что adapter/generation/destroyed переназначаются.
+export function createApprovalIo({
+  adapter, ownerUid, generation, destroyed, setConnection,
+}) {
+  return {
+    read: async (approvalId) => {
+      const gen = generation();
+      await adapter().getAccessToken();
+      if (destroyed() || gen !== generation()) return { ok: false };
+      try {
+        const result = await adapter().readApproval({
+          ownerUid: ownerUid(), approvalId,
+        });
+        return (gen === generation() && !destroyed())
+          ? result
+          : { ok: false };
+      } catch (err) {
+        if (gen !== generation() || destroyed()) return { ok: false };
+        if (err && err.code === 'auth') {
+          setConnection('auth-expired');
+        } else if (err && (err.code === 'network' || err.code === 'timeout')) {
+          // 'timeout' — прерванное чтение: связь так же не подтверждена
+          setConnection('offline');
+        }
+        return { ok: false, error: err ? err.message : 'ошибка' };
+      }
+    },
+    decide: async (args) => {
+      const gen = generation();
+      await adapter().getAccessToken();
+      if (destroyed() || gen !== generation()) {
+        const err = new Error('сессия сменилась');
+        err.code = 'timeout';
+        throw err;
+      }
+      await adapter().decideApproval({
+        ownerUid: ownerUid(),
+        approvalId: args.approvalId,
+        decision: args.decision,
+        etag: args.etag,
+        serverTime: adapter().serverNow(),
+      });
+      if (gen !== generation() || destroyed()) {
+        const err = new Error('сессия сменилась');
+        err.code = 'timeout';
+        throw err;
+      }
+      return { ok: true };
+    },
+  };
+}
+
 export function mountHarness({ onBack } = {}) {
   /* --- Элементы ------------------------------------------------------------- */
 
@@ -247,51 +304,13 @@ export function mountHarness({ onBack } = {}) {
       collapseBtn: el.collapseBtn,
     },
     deps: {
-      // Чтение/решение всегда через актуальные сессию и токен; ошибка
-      // нормализуется адаптером. stale-ответы отсекаются generation-гвардом.
-      read: async (approvalId) => {
-        const gen = generation;
-        await adapter.getAccessToken();
-        if (destroyed || gen !== generation) return { ok: false };
-        try {
-          const result = await adapter.readApproval({
-            ownerUid: ownerUid(), approvalId,
-          });
-          return (gen === generation && !destroyed)
-            ? result
-            : { ok: false };
-        } catch (err) {
-          if (gen !== generation || destroyed) return { ok: false };
-          if (err && err.code === 'auth') {
-            approvals.setConnection('auth-expired');
-          } else if (err && err.code === 'network') {
-            approvals.setConnection('offline');
-          }
-          return { ok: false, error: err ? err.message : 'ошибка' };
-        }
-      },
-      decide: async (args) => {
-        const gen = generation;
-        await adapter.getAccessToken();
-        if (destroyed || gen !== generation) {
-          const err = new Error('сессия сменилась');
-          err.code = 'timeout';
-          throw err;
-        }
-        await adapter.decideApproval({
-          ownerUid: ownerUid(),
-          approvalId: args.approvalId,
-          decision: args.decision,
-          etag: args.etag,
-          serverTime: adapter.serverNow(),
-        });
-        if (gen !== generation || destroyed) {
-          const err = new Error('сессия сменилась');
-          err.code = 'timeout';
-          throw err;
-        }
-        return { ok: true };
-      },
+      ...createApprovalIo({
+        adapter: () => adapter,
+        ownerUid: () => ownerUid(),
+        generation: () => generation,
+        destroyed: () => destroyed,
+        setConnection: (value) => approvals.setConnection(value),
+      }),
       serverNow: () => (adapter ? adapter.serverNow() : Date.now()),
       timers: { setTimeout, clearTimeout },
       // Открытие dialog: сначала blur ввода (черновик остаётся в поле),
