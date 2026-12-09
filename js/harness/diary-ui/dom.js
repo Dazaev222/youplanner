@@ -10,7 +10,7 @@ export function field(label, value='', type='text') {
 }
 export function message(error) {
   const code=error?.code;
-  const messages={CONFLICT_RECONFIRM:'Запись изменилась на другом устройстве. Проверьте изменения и подтвердите ещё раз',UNKNOWN_COMMIT:'Проверяем, было ли изменение сохранено. Повторная проверка использует прежнюю операцию.',ONLINE_REQUIRED:'Для этого действия требуется интернет',AUTH_REQUIRED:'Войдите в аккаунт владельца в настройках YouPlanner',STALE_ANALYSIS:'Анализ устарел. Запросите новый анализ',STORAGE_ERROR:'Не удалось сохранить данные на устройстве'};
+  const messages={CONFLICT_RECONFIRM:'Запись изменилась на другом устройстве. Проверьте изменения и подтвердите ещё раз',UNKNOWN_COMMIT:'Проверяем, было ли изменение сохранено. Повторная проверка использует прежнюю операцию.',ONLINE_REQUIRED:'Для этого действия требуется интернет',AUTH_REQUIRED:'Войдите в аккаунт владельца в настройках YouPlanner',STALE_ANALYSIS:'Анализ устарел. Запросите новый анализ',STORAGE_ERROR:'Не удалось сохранить данные на устройстве',INVALID_RESPONSE:'Сервер вернул повреждённый ответ. Повторите попытку'};
   return messages[code] || error?.message || 'Не удалось выполнить действие. Повторите попытку';
 }
 export function dialog(title, description, required=false) {

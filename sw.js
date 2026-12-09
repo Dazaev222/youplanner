@@ -172,7 +172,9 @@
 // затрагивает чужие приложения на том же домене.
 // v68 (v67 -> v68): «Назад» в дневнике во время сохранения блокируется с
 // явным статусом «Идёт сохранение. Подождите…» (leave.js в precache).
-const CACHE = 'youplanner-v68';
+// v69 (v68 -> v69): уникальный ownerId вкладки для sync-lease, поиск
+// существующего journalId на сервере, битый JSON — INVALID_RESPONSE.
+const CACHE = 'youplanner-v69';
 // Иконки — все из manifest.json: отсутствующая в кэше иконка ломала бы
 // офлайн-установку PWA (аудит 2026-10-31: icon-512.png не кэшировался)
 const ASSETS = ['./', './index.html', './manifest.json', './icon-180.png', './icon-512.png', './icon.svg',

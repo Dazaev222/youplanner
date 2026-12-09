@@ -26,6 +26,10 @@ export function mapTransportError(error) {
   if (code === 'OFFLINE' || code === 'NETWORK' || code === 'TIMEOUT') {
     return fail('ONLINE_REQUIRED', message || 'Нет сети', { reason: 'offline' }, true);
   }
+  if (code === 'INVALID_RESPONSE') {
+    return fail('INVALID_RESPONSE', message || 'Сервер вернул повреждённый ответ',
+      { reason: 'json-parse' }, true);
+  }
   return fail('INVALID_DATA', message || 'Ошибка транспорта', { reason: 'transport' }, false);
 }
 
@@ -90,8 +94,18 @@ export function createFirebaseRepository({ transport } = {}) {
     return transport.subscribe(`${journalPath(uid, journalId)}`, onChange);
   }
 
+  async function listJournals({ uid } = {}) {
+    if (!uid) return scopeError();
+    const result = await readAt(`diaryV1/${uid}/journals`);
+    if (!result.ok) return result;
+    const tree = result.value;
+    if (!tree || typeof tree !== 'object') return ok([]);
+    return ok(Object.keys(tree).sort());
+  }
+
   return {
     readJournal,
+    listJournals,
     readEntityChain,
     readServerPath,
     createAtPath,

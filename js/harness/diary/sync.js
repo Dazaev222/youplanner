@@ -4,6 +4,7 @@
 
 import { equivalentDomainRecord, hashSnapshot } from './canonical.js';
 import { fail, ok } from './errors.js';
+import { newId } from './ids.js';
 import { replayJournal } from './projection.js';
 import { normalizeRecord } from './schema.js';
 
@@ -58,7 +59,10 @@ function mergeMutations(remoteMutations, localMutations, recordsToAdd, anomalies
   }
 }
 
-export function createSyncQueue({ store, repository, clock = { now: () => Date.now() } } = {}) {
+export function createSyncQueue({ store, repository, clock = { now: () => Date.now() }, ownerId } = {}) {
+  // Каждая вкладка — отдельный владелец lease. Общий литерал 'sync' не
+  // различал вкладки, и вторая проходила захват как «свой же».
+  const tabOwnerId = typeof ownerId === 'string' && ownerId ? ownerId : newId('tab');
   if (!store || !repository) throw new TypeError('createSyncQueue: нужны store и repository');
 
   function project(snapshot) {
@@ -203,12 +207,12 @@ export function createSyncQueue({ store, repository, clock = { now: () => Date.n
     return false;
   }
 
-  async function synchronize({ uid, journalId, ownerId = 'sync', nowMs } = {}) {
+  async function synchronize({ uid, journalId, ownerId: holderId = tabOwnerId, nowMs } = {}) {
     if (!uid || !journalId) {
       return fail('AUTH_REQUIRED', 'Нужна авторизация владельца', { path: 'uid' });
     }
     const lease = await store.acquireSyncLease({
-      uid, journalId, ownerId, nowMs: nowMs === undefined ? clock.now() : nowMs,
+      uid, journalId, ownerId: holderId, nowMs: nowMs === undefined ? clock.now() : nowMs,
     });
     if (!lease.ok) return lease;
     if (!lease.value.acquired) {
@@ -288,7 +292,7 @@ export function createSyncQueue({ store, repository, clock = { now: () => Date.n
         fingerprint,
       });
     } finally {
-      await store.releaseSyncLease({ uid, journalId, ownerId });
+      await store.releaseSyncLease({ uid, journalId, ownerId: holderId });
     }
   }
 

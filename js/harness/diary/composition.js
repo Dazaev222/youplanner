@@ -113,7 +113,12 @@ export function createFirebaseRestTransport({
       if (!response.ok) {
         return transportFailure('UNKNOWN', `Сервер ответил ${response.status}`);
       }
-      return { ok: true, value: await readBody(response) };
+      try {
+        return { ok: true, value: await response.json() };
+      } catch (error) {
+        return fail('INVALID_RESPONSE', 'Сервер вернул повреждённый ответ',
+          { reason: 'json-parse' }, true);
+      }
     },
 
     async create(path, value) {
@@ -302,7 +307,24 @@ async function resolveAuthUid(auth) {
   }
 }
 
-async function stableId({ storage, key, prefix, explicit, crypto }) {
+function rememberId({ storage, key, value }) {
+  if (!storage || typeof storage.setItem !== 'function') return ok(value);
+  try {
+    storage.setItem(key, value);
+    if (storage.getItem(key) !== value) {
+      return fail('STORAGE_FULL', 'Не удалось сохранить идентификатор дневника', {
+        path: key,
+      });
+    }
+  } catch (error) {
+    return fail('STORAGE_FULL', 'Не удалось сохранить идентификатор дневника', {
+      path: key,
+    });
+  }
+  return ok(value);
+}
+
+async function stableId({ storage, key, prefix, explicit, crypto, findExisting }) {
   if (typeof explicit === 'string' && explicit) return ok(explicit);
   if (storage && typeof storage.getItem === 'function') {
     let existing = null;
@@ -313,22 +335,19 @@ async function stableId({ storage, key, prefix, explicit, crypto }) {
     }
     if (typeof existing === 'string' && existing) return ok(existing);
   }
-  const generated = newId(prefix, crypto);
-  if (!storage || typeof storage.setItem !== 'function') return ok(generated);
-  try {
-    storage.setItem(key, generated);
-    const readBack = storage.getItem(key);
-    if (readBack !== generated) {
-      return fail('STORAGE_FULL', 'Не удалось сохранить идентификатор дневника', {
-        path: key,
-      });
+  // До генерации нового id ищем уже существующий на сервере: чистый браузер
+  // не должен создавать второй журнал и терять старую историю.
+  if (typeof findExisting === 'function') {
+    let found = null;
+    try {
+      found = await findExisting();
+    } catch (error) {
+      found = null;
     }
-  } catch (error) {
-    return fail('STORAGE_FULL', 'Не удалось сохранить идентификатор дневника', {
-      path: key,
-    });
+    if (typeof found === 'string' && found) return rememberId({ storage, key, value: found });
   }
-  return ok(generated);
+  const generated = newId(prefix, crypto);
+  return rememberId({ storage, key, value: generated });
 }
 
 /**
@@ -358,12 +377,25 @@ export async function createDiaryComposition({
     if (!uidResult.ok) return uidResult;
     const uid = uidResult.value;
 
+    const restTransport = transport || createFirebaseRestTransport({
+      fetchImpl,
+      databaseUrl,
+      getToken: typeof resolvedAuth.getToken === 'function'
+        ? () => resolvedAuth.getToken()
+        : undefined,
+    });
+    const repository = createFirebaseRepository({ transport: restTransport });
+
     const journal = await stableId({
       storage,
       key: `${DIARY_JOURNAL_KEY_PREFIX}.${uid}`,
       prefix: 'journal',
       explicit: journalId,
       crypto,
+      findExisting: async () => {
+        const listed = await repository.listJournals({ uid });
+        return listed.ok && listed.value.length ? listed.value[0] : null;
+      },
     });
     if (!journal.ok) return journal;
 
@@ -384,14 +416,6 @@ export async function createDiaryComposition({
     const opened = await store.open();
     if (!opened.ok) return opened;
 
-    const restTransport = transport || createFirebaseRestTransport({
-      fetchImpl,
-      databaseUrl,
-      getToken: typeof resolvedAuth.getToken === 'function'
-        ? () => resolvedAuth.getToken()
-        : undefined,
-    });
-    const repository = createFirebaseRepository({ transport: restTransport });
     const resolvedKeyStore = keyStore || createLocalKeyStore({ storage });
     const analysisProvider = provider || createAnalysisProvider({
       fetchImpl,

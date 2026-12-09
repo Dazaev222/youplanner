@@ -32,6 +32,7 @@ export function createDiaryService({
   crypto,
   analysisProvider,
   keyStore,
+  ownerId,
 } = {}) {
   if (!repository || !store || !clock) {
     throw new TypeError('createDiaryService: нужны repository, store, clock');
@@ -49,7 +50,7 @@ export function createDiaryService({
     crypto,
   });
 
-  const queue = createSyncQueue({ store, repository, clock });
+  const queue = createSyncQueue({ store, repository, clock, ownerId });
 
   async function requireUidOrThrow() {
     const result = await resolveUid(auth);
