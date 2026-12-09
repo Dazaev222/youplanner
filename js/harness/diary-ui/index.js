@@ -6,6 +6,7 @@ import { renderHistory, renderEvent, eventRow } from './history.js';
 import { buildDiaryViewModel, tickDiaryViewModel, durationParts, formatDiaryDuration } from './view-model.js';
 import { calculateRingProgress } from './milestones.js';
 import { renderSettings } from './settings.js';
+import { leaveDecision, SAVING_MESSAGE } from './leave.js';
 
 export function mountDiary({ onBack, version = '', initialScreen = 'home', compositionFactory = createDiaryComposition, onSubmitDiaryAnalysis } = {}) {
   const root = document.getElementById('diary-view');
@@ -26,7 +27,20 @@ export function mountDiary({ onBack, version = '', initialScreen = 'home', compo
     open(next, id) { if (!canLeave()) return; stack.push([screen, eventId]); screen = next; eventId = id; paint(); },
     replace(next, id) { ctx.dirty = false; screen = next; eventId = id; paint(); }
   };
-  function canLeave() { if (document.querySelector('.diary-editor .diary-primary:disabled')) return false; if (ctx.dirty && !confirm('Отбросить несохранённые изменения?')) return false; ctx.dirty = false; return true; }
+  function canLeave() {
+    // primary в disabled — открыт редактор и идёт commit: выход потеряет
+    // обработку результата (включая unknown), поэтому объясняем причину.
+    const saving = !!document.querySelector('.diary-editor .diary-primary:disabled');
+    const confirmed = saving || !ctx.dirty || confirm('Отбросить несохранённые изменения?');
+    const decision = leaveDecision({ saving, dirty: ctx.dirty, confirmed });
+    if (!decision.allowed) {
+      if (decision.message) status.textContent = decision.message;
+      return false;
+    }
+    if (status.textContent === SAVING_MESSAGE) status.textContent = '';
+    ctx.dirty = false;
+    return true;
+  }
   function back() {
     if (!canLeave()) return;
     if (!stack.length) { onBack?.(); return; }

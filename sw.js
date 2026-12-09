@@ -170,7 +170,9 @@
 // события каждую секунду (кэш view-model), запись в кэш в fetch ждёт
 // завершения c.put, активация SW удаляет только кэши youplanner- и не
 // затрагивает чужие приложения на том же домене.
-const CACHE = 'youplanner-v67';
+// v68 (v67 -> v68): «Назад» в дневнике во время сохранения блокируется с
+// явным статусом «Идёт сохранение. Подождите…» (leave.js в precache).
+const CACHE = 'youplanner-v68';
 // Иконки — все из manifest.json: отсутствующая в кэше иконка ломала бы
 // офлайн-установку PWA (аудит 2026-10-31: icon-512.png не кэшировался)
 const ASSETS = ['./', './index.html', './manifest.json', './icon-180.png', './icon-512.png', './icon.svg',
@@ -206,6 +208,7 @@ const ASSETS = ['./', './index.html', './manifest.json', './icon-180.png', './ic
   './js/harness/diary-ui/index.js', './js/harness/diary-ui/session.js',
   './js/harness/diary-ui/dom.js', './js/harness/diary-ui/dialogs.js',
   './js/harness/diary-ui/history.js', './js/harness/diary-ui/view-model.js',
+  './js/harness/diary-ui/leave.js',
   './js/harness/diary-ui/milestones.js', './js/harness/diary-ui/settings.js', './js/harness/diary-ui/categories.js', './js/harness/diary-ui/analysis.js', './js/harness/diary-ui/overview.js',
   './js/harness/diary/index.js', './js/harness/diary/composition.js',
   './js/harness/diary/analysis.js', './js/harness/diary/backup.js',
