@@ -102,16 +102,6 @@ export function createSyncQueue({ store, repository, clock = { now: () => Date.n
     return ok(anomalies);
   }
 
-  async function markAllBlocked(uid, journalId, outbox, reason) {
-    for (const entry of outbox) {
-      if (entry.status === 'pending' || entry.status === 'unknown' || entry.status === 'sending') {
-        await store.updateOutbox({
-          uid, journalId, operationId: entry.operationId, status: 'blocked', error: reason,
-        });
-      }
-    }
-  }
-
   async function reconcileEntry(uid, journalId, entry) {
     const read = await repository.readServerPath({
       uid, journalId, relativePath: entry.path,
@@ -228,12 +218,8 @@ export function createSyncQueue({ store, repository, clock = { now: () => Date.n
     try {
       const localBefore = await store.readSnapshot({ uid, journalId });
       const server = await repository.readJournal({ uid, journalId });
-      if (!server.ok) {
-        if (server.error.code === 'AUTH_REQUIRED') {
-          await markAllBlocked(uid, journalId, localBefore.outbox, 'AUTH_REQUIRED');
-        }
-        return server;
-      }
+      // AUTH_REQUIRED приостанавливает синхронизацию; очередь не блокируется и не теряется.
+      if (!server.ok) return server;
 
       const merged = await mergeServerSnapshot(uid, journalId, server.value, localBefore);
       if (!merged.ok) return merged;

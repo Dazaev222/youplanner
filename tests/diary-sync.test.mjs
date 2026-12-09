@@ -199,7 +199,7 @@ test('зависимость нового триггера: сначала тр�
   ]);
 });
 
-test('permission-denied блокирует запись без бесконечного повтора', async () => {
+test('permission-denied приостанавливает синхронизацию без потери очереди', async () => {
   const server = createMemoryServer();
   const a = await makeDevice(server, 'dev-a');
   await addEvent(a, eventPayload('event-a', BASE + 1000), 'operation-a');
@@ -210,7 +210,7 @@ test('permission-denied блокирует запись без бесконеч�
   assert.equal(result.error.code, 'AUTH_REQUIRED');
 
   const snapshot = await a.store.readSnapshot({ uid: UID, journalId: JOURNAL });
-  assert.equal(snapshot.outbox[0].status, 'blocked');
+  assert.equal(snapshot.outbox[0].status, 'pending', 'auth-ошибка не блокирует запись');
   assert.equal(snapshot.events['event-a'] !== undefined, true, 'локальная история сохранена');
 });
 

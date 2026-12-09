@@ -52,7 +52,7 @@ export function mountDiary({ onBack, version = '', initialScreen = 'home', compo
   async function synchronize() {
     if (dead || syncing || !ctx.service) return;
     syncing = true; status.textContent = 'Синхронизация…';
-    try { const result = await ctx.service.synchronize(); if (!dead) status.textContent = result.ok ? (result.value.blocked ? 'Есть заблокированные записи · проверьте данные' : result.value.unknown ? 'Результат отправки уточняется' : result.value.pending ? `Ожидает отправки: ${result.value.pending}` : 'Данные синхронизированы') : message(result.error); }
+    try { const result = await ctx.service.synchronize(); if (!dead) status.textContent = result.ok ? (result.value.blocked ? 'Есть заблокированные записи · проверьте данные' : result.value.skipped ? 'Синхронизация уже выполняется' : result.value.unknown ? 'Результат отправки уточняется' : result.value.pending ? `Ожидает отправки: ${result.value.pending}` : 'Данные синхронизированы') : message(result.error); }
     catch (e) { if (!dead) status.textContent = message(e); }
     finally { syncing = false; }
   }
