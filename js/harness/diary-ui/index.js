@@ -3,7 +3,7 @@ import { el, button, message, unwrap } from './dom.js';
 import { subscribeDiary } from './session.js';
 import { showInitialization, showRelapse } from './dialogs.js';
 import { renderHistory, renderEvent, eventRow } from './history.js';
-import { buildDiaryViewModel, durationParts, formatDiaryDuration } from './view-model.js';
+import { buildDiaryViewModel, tickDiaryViewModel, durationParts, formatDiaryDuration } from './view-model.js';
 import { calculateRingProgress } from './milestones.js';
 import { renderSettings } from './settings.js';
 
@@ -11,6 +11,7 @@ export function mountDiary({ onBack, version = '', initialScreen = 'home', compo
   const root = document.getElementById('diary-view');
   let dead = false, subscription, composition, timer, initializing = false, syncing = false;
   let screen = initialScreen, eventId, stack = [], clockNodes = [], record, ring, monthLabel;
+  let viewModel = null;
   const status = el('p', '', 'diary-status'); status.setAttribute('role', 'status');
   const header = el('header', undefined, 'diary-head');
   const title = el('h1', 'Дневник привычек');
@@ -34,12 +35,18 @@ export function mountDiary({ onBack, version = '', initialScreen = 'home', compo
   header.append(button('← Назад', back), title, button('Настройки', () => ctx.open('settings')));
   root.replaceChildren(header, content, status, button('Повторить синхронизацию', synchronize));
   content.append(el('p', 'Загружаем дневник…'));
+  function rebuildViewModel() {
+    viewModel = ctx.projection
+      ? buildDiaryViewModel(ctx.projection, composition?.clock?.now?.() ?? Date.now())
+      : null;
+    return viewModel;
+  }
   function tick() {
-    if (dead || !ctx.projection?.initialization || screen !== 'home') return;
-    const now = composition.clock.now(), vm = buildDiaryViewModel(ctx.projection, now);
-    durationParts(vm.currentMs).forEach((v, i) => { if (clockNodes[i]) clockNodes[i].textContent = v; });
-    if (record) record.textContent = formatDiaryDuration(vm.bestMs);
-    const progress = calculateRingProgress(vm.startMs, now, ctx.projection.initialization.timeZone);
+    if (dead || document.hidden || !viewModel || !ctx.projection?.initialization || screen !== 'home') return;
+    const now = composition.clock.now(), frame = tickDiaryViewModel(viewModel, now);
+    durationParts(frame.currentMs).forEach((v, i) => { if (clockNodes[i]) clockNodes[i].textContent = v; });
+    if (record) record.textContent = formatDiaryDuration(frame.bestMs);
+    const progress = calculateRingProgress(viewModel.startMs, now, ctx.projection.initialization.timeZone);
     if (ring) ring.style.strokeDashoffset = String(553 * (1 - progress.progress));
     if (monthLabel) monthLabel.textContent = `${progress.months + 1}-й месяц`;
   }
@@ -47,16 +54,30 @@ export function mountDiary({ onBack, version = '', initialScreen = 'home', compo
     const projection = await ctx.service.getProjection();
     if (dead) return;
     ctx.projection = projection;
+    rebuildViewModel();
     if (repaint && !ctx.dirty) paint();
   }
   async function synchronize() {
     if (dead || syncing || !ctx.service) return;
     syncing = true; status.textContent = 'Синхронизация…';
-    try { const result = await ctx.service.synchronize(); if (!dead) status.textContent = result.ok ? (result.value.blocked ? 'Есть заблокированные записи · проверьте данные' : result.value.skipped ? 'Синхронизация уже выполняется' : result.value.unknown ? 'Результат отправки уточняется' : result.value.pending ? `Ожидает отправки: ${result.value.pending}` : 'Данные синхронизированы') : message(result.error); }
+    try {
+      const result = await ctx.service.synchronize();
+      if (dead) return;
+      status.textContent = result.ok ? (result.value.blocked ? 'Есть заблокированные записи · проверьте данные' : result.value.skipped ? 'Синхронизация уже выполняется' : result.value.unknown ? 'Результат отправки уточняется' : result.value.pending ? `Ожидает отправки: ${result.value.pending}` : 'Данные синхронизированы') : message(result.error);
+      // Успешная синхронизация — точка смены данных: кэш пересобирается один
+      // раз, секундный tick дальше работает только с ним.
+      if (result.ok) {
+        ctx.projection = await ctx.service.getProjection();
+        if (dead) return;
+        rebuildViewModel();
+        if (screen === 'home' && !ctx.dirty && !document.querySelector('.diary-dialog')) paint();
+      }
+    }
     catch (e) { if (!dead) status.textContent = message(e); }
     finally { syncing = false; }
   }
   function home() {
+    const vm = rebuildViewModel();
     const hero = el('section', undefined, 'diary-hero');
     const graphic = el('div', undefined, 'diary-ring');
     // Статичное дерево, не анимация роста.
@@ -68,10 +89,10 @@ export function mountDiary({ onBack, version = '', initialScreen = 'home', compo
       const group = el('div'), value = el('strong', '0'); clockNodes.push(value); group.append(value, el('span', label)); clock.append(group);
     });
     const metrics = el('div', undefined, 'diary-metrics'); record = el('strong');
-    const attempt = el('div'); attempt.append(el('span', 'Попытка'), el('strong', String(buildDiaryViewModel(ctx.projection).attempt)));
+    const attempt = el('div'); attempt.append(el('span', 'Попытка'), el('strong', String(vm.attempt)));
     const best = el('div'); best.append(el('span', 'Рекорд'), record); metrics.append(attempt, best);
     hero.append(graphic, monthLabel, clock, button('Рецидив', () => showRelapse(ctx), true), metrics); content.append(hero, el('h2', 'Последние записи'));
-    const recent = buildDiaryViewModel(ctx.projection).recent;
+    const recent = vm.recent;
     if (!recent.length) content.append(el('p', 'Рецидивов пока нет', 'diary-muted'));
     recent.forEach(e => content.append(eventRow(ctx, e)));
     content.append(button('Вся история', () => ctx.open('history'))); tick();
@@ -104,6 +125,7 @@ export function mountDiary({ onBack, version = '', initialScreen = 'home', compo
       subscription = await subscribeDiary(composition, payload => {
         if (dead) return;
         ctx.projection = payload.projection;
+        rebuildViewModel();
         // Обновление сервиса не уничтожает открытый редактор и его черновик.
         if (screen === 'home' || screen === 'history' || screen === 'statistics') {
           if (!ctx.dirty && !document.querySelector('.diary-dialog')) paint();

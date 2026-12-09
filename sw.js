@@ -158,7 +158,19 @@
 // js/ui/stats-view.js, js/ui/assistant-analysis.js, js/ui/assistant-view.js,
 // js/ui/habits-edit.js, js/ui/router.js, js/events/nav-events.js, index.html,
 // styles/habits-edit.css. Оба новых модуля — в precache.
-const CACHE = 'youplanner-v64';
+// v66 (v65 -> v66): финальная доводка читаемости — контраст служебных
+// шевронов и выбранных состояний каза/молитв, плотная поверхность заголовка
+// Матрицы, тоста и кнопок-иконок. Геометрия чата/Harness/Матрицы не менялась.
+// Все изменившиеся ASSETS получают новое имя кэша.
+// v65 (v64 -> v65): сохранение diaryV1 при корневом PUT, исправления
+// статистики Дневника, версионированные настройки фона и плотные светлые
+// поверхности для читаемости поверх фото. Геометрия чата/Harness/Матрицы
+// не менялась. Все изменившиеся ASSETS получают новое имя кэша.
+// v67 (v66 -> v67): tick дневника больше не пересобирает и не сортирует
+// события каждую секунду (кэш view-model), запись в кэш в fetch ждёт
+// завершения c.put, активация SW удаляет только кэши youplanner- и не
+// затрагивает чужие приложения на том же домене.
+const CACHE = 'youplanner-v67';
 // Иконки — все из manifest.json: отсутствующая в кэше иконка ломала бы
 // офлайн-установку PWA (аудит 2026-10-31: icon-512.png не кэшировался)
 const ASSETS = ['./', './index.html', './manifest.json', './icon-180.png', './icon-512.png', './icon.svg',
@@ -263,8 +275,9 @@ self.addEventListener('install', function (e) {
 self.addEventListener('activate', function (e) {
   e.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(keys.filter(function (k) { return k !== CACHE; })
-        .map(function (k) { return caches.delete(k); }));
+      return Promise.all(keys.filter(function (k) {
+        return k !== CACHE && k.indexOf('youplanner-') === 0;
+      }).map(function (k) { return caches.delete(k); }));
     })
   );
   self.clients.claim();
@@ -295,7 +308,7 @@ self.addEventListener('fetch', function (e) {
           const copy = resp.clone();
           // Запись в кэш — побочный эффект мимо respondWith: без waitUntil
           // SW может уснуть до её завершения, и офлайн-копия не обновится
-          e.waitUntil(caches.open(CACHE).then(function (c) { c.put(e.request, copy); }));
+          e.waitUntil(caches.open(CACHE).then(function (c) { return c.put(e.request, copy); }));
           return resp;
         }
         // Битый HTTP-ответ — НЕ ответ пользователю: в кэше лежит целая версия,

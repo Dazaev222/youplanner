@@ -18,3 +18,9 @@ export function buildDiaryViewModel(projection, nowMs = Date.now()) {
   const currentMs = Math.max(0, nowMs - startMs);
   return {currentMs, startMs, bestMs: Math.max(projection.bestMs || 0,currentMs), attempt: 1 + new Set((projection.events || []).map(e=>e.eventId)).size, recent:selectRecentEvents(projection.events)};
 }
+// Секундный tick: только арифметика по готовому кэшу, без пересборки и
+// сортировки events. Рекорд не уменьшается, когда текущая серия короче.
+export function tickDiaryViewModel(viewModel, nowMs = Date.now()) {
+  const currentMs = Math.max(0, nowMs - viewModel.startMs);
+  return {currentMs, bestMs: Math.max(viewModel.bestMs || 0, currentMs)};
+}

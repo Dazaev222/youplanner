@@ -5,8 +5,8 @@
 // с ВНЕДРЯЕМЫМ транспортом (readPolicy/writePolicy/readStatus) + билдер
 // access для команд. Сеть — подмена, DOM — заглушки: тесты на фейках.
 //
-// Источник контракта: docs/CONTRACT-0.5-harness-firebase.md §10 и
-// tests/access-v1-fixture.json (одинаков с BR-воркером).
+// Источник контракта: telegram-bridge/документация/контракты/HARNESS-FIREBASE.md
+// и tests/access-v1-fixture.json (общая фикстура с Bridge).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -1280,9 +1280,9 @@ test('A7.3.5: timeout в view — «Исход изменения неизвес
 
 /* --- sw.js и стили (A7.9.4/A7.3.8) ----------------------------------------------------------- */
 
-test('A7.9.4: sw.js — версия кеша v64, access.js/access-view.js в ASSETS', () => {
+test('A7.9.4: sw.js — версия кеша v67, access.js/access-view.js в ASSETS', () => {
   const source = readFileSync(SW_PATH, 'utf8');
-  assert.match(source, /const CACHE = 'youplanner-v64';/);
+  assert.match(source, /const CACHE = 'youplanner-v67';/);
   assert.match(source, /v62 \(v61 -> v62\)/, 'комментарий по конвенции версий');
   assert.match(source, /'\.\/js\/harness\/access\.js'/, 'access.js в precache');
   assert.match(source, /'\.\/js\/harness\/access-view\.js'/, 'access-view.js в precache');

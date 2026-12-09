@@ -49,6 +49,7 @@ function loadSw(options) {
   const handlers = {};
   const cache = new Map((opts.cache || []).map((entry) => [entry.url, entry.response]));
   const puts = [];
+  const deletions = [];
 
   const sandbox = {
     self: {
@@ -64,12 +65,15 @@ function loadSw(options) {
     },
     caches: {
       open: () => Promise.resolve({
-        put: (request, response) => { puts.push({ url: request.url, response }); return Promise.resolve(); },
+        put: (request, response) => {
+          puts.push({ url: request.url, response });
+          return opts.putImpl ? opts.putImpl(request, response) : Promise.resolve();
+        },
         addAll: () => Promise.resolve(),
       }),
       match: (request) => Promise.resolve(cache.get(request.url)),
-      keys: () => Promise.resolve([]),
-      delete: () => Promise.resolve(false),
+      keys: () => Promise.resolve(opts.cacheNames || []),
+      delete: (name) => { deletions.push(name); return Promise.resolve(true); },
     },
     fetch: opts.fetchImpl || (() => Promise.reject(new Error('нет сети (тест)'))),
     console,
@@ -80,7 +84,7 @@ function loadSw(options) {
 
   const context = vm.createContext(sandbox);
   vm.runInContext(SW_SOURCE, context, { filename: 'sw.js' });
-  return { handlers, puts };
+  return { handlers, puts, deletions };
 }
 
 // Событие fetch: захватывает respondWith и все waitUntil, чтобы тест мог
@@ -107,6 +111,14 @@ function runFetch(sw, request) {
   const event = fetchEvent(request);
   for (const handler of sw.handlers.fetch || []) handler(event);
   return event;
+}
+
+function activateEvent() {
+  const waits = [];
+  return {
+    waitUntil(promise) { waits.push(Promise.resolve(promise)); },
+    async settle() { await Promise.all(waits); },
+  };
 }
 
 const PAGE = { url: 'https://app.test/index.html', method: 'GET' };
@@ -215,4 +227,40 @@ test('F9: статика вне html/js/css остаётся cache-first', async
   const { response } = await runFetch(sw, { url: 'https://app.test/icon-512.png', method: 'GET' }).settle();
   assert.equal(response, cached, 'иконка берётся из кэша без сети');
   assert.equal(fetched, false);
+});
+
+test('fetch: waitUntil ждёт завершения c.put (return внутри then)', async () => {
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const fresh = makeResponse({ ok: true, status: 200, url: PAGE.url, tag: 'сеть 200' });
+  const sw = loadSw({
+    fetchImpl: () => Promise.resolve(fresh),
+    putImpl: () => gate,
+  });
+
+  const event = runFetch(sw, PAGE);
+  let settled = false;
+  const done = event.settle().then(() => { settled = true; });
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(sw.puts.length, 1, 'успешный ответ должен попасть в c.put');
+  assert.equal(settled, false,
+    'waitUntil не должен завершаться, пока c.put не закончил запись');
+  release();
+  await done;
+  assert.equal(settled, true);
+});
+
+test('activate: удаляет только кэши youplanner-, чужие не трогает', async () => {
+  const current = SW_SOURCE.match(/const CACHE = '([^']+)'/)[1];
+  const sw = loadSw({
+    cacheNames: [current, 'youplanner-v00', 'other-app-cache', 'workbox-precache'],
+  });
+
+  const event = activateEvent();
+  for (const handler of sw.handlers.activate || []) handler(event);
+  await event.settle();
+
+  assert.deepEqual(sw.deletions, ['youplanner-v00'],
+    'удаляются только старые кэши youplanner-, текущий и чужие сохраняются');
 });
