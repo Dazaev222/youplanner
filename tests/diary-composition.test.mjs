@@ -248,6 +248,22 @@ test('композиция: нет uid — AUTH_REQUIRED, store не откры�
   assert.equal(result.error.code, 'AUTH_REQUIRED');
 });
 
+test('транспорт дневника адресует корень /diaryV1, а не узел планировщика', async () => {
+  const urls = [];
+  const transport = createFirebaseRestTransport({
+    fetchImpl: async (url) => {
+      urls.push(url);
+      return { ok: true, status: 200, json: async () => ({}) };
+    },
+  });
+
+  const result = await transport.get(`diaryV1/${UID}/journals`);
+  assert.equal(result.ok, true);
+  assert.deepEqual(urls, [
+    `https://youplanner-5c2f5-default-rtdb.firebaseio.com/diaryV1/${UID}/journals.json`,
+  ]);
+});
+
 test('композиция: нет IndexedDB — честная ошибка, без подмены памятью', async () => {
   const result = await createDiaryComposition({
     indexedDB: null,

@@ -7,7 +7,7 @@ import { newId } from './ids.js';
 import { createFirebaseRepository } from './firebase-repository.js';
 import { createDiaryService } from './index.js';
 import { createDiaryStore, DB_NAME } from './indexeddb-store.js';
-import { FIREBASE_URL } from '../../sync/core.js';
+import { FIREBASE_ROOT_URL } from '../../sync/core.js';
 
 export const DIARY_JOURNAL_KEY_PREFIX = 'youplanner.diary.journalId';
 export const DIARY_DEVICE_KEY = 'youplanner.diary.deviceId';
@@ -41,7 +41,7 @@ function trimBase(url) {
  */
 export function createFirebaseRestTransport({
   fetchImpl = globalThis.fetch,
-  databaseUrl = FIREBASE_URL,
+  databaseUrl = FIREBASE_ROOT_URL,
   getToken,
   timeoutMs = RTDB_TIMEOUT_MS,
 } = {}) {
@@ -342,9 +342,16 @@ async function stableId({ storage, key, prefix, explicit, crypto, findExisting }
     try {
       found = await findExisting();
     } catch (error) {
-      found = null;
+      return fail('ONLINE_REQUIRED', 'Не удалось проверить существующие журналы', {
+        reason: 'list-journals',
+      }, true);
     }
-    if (typeof found === 'string' && found) return rememberId({ storage, key, value: found });
+    // Ошибка сервера — не «журналов нет»: новый id здесь означал бы потерю
+    // видимости старой истории. Генерируем id только после успешного пустого
+    // ответа; строку поддерживаем для простых тестовых findExisting.
+    if (found && found.ok === false) return found;
+    const value = found && found.ok === true ? found.value : found;
+    if (typeof value === 'string' && value) return rememberId({ storage, key, value });
   }
   const generated = newId(prefix, crypto);
   return rememberId({ storage, key, value: generated });
@@ -363,7 +370,7 @@ export async function createDiaryComposition({
   journalId,
   deviceId,
   dbName = DB_NAME,
-  databaseUrl = FIREBASE_URL,
+  databaseUrl = FIREBASE_ROOT_URL,
   transport,
   provider,
   keyStore,
@@ -394,7 +401,8 @@ export async function createDiaryComposition({
       crypto,
       findExisting: async () => {
         const listed = await repository.listJournals({ uid });
-        return listed.ok && listed.value.length ? listed.value[0] : null;
+        if (!listed.ok) return listed;
+        return ok(listed.value.length ? listed.value[0] : null);
       },
     });
     if (!journal.ok) return journal;

@@ -286,6 +286,10 @@ export function createSyncQueue({ store, repository, clock = { now: () => Date.n
       const fingerprint = await hashSnapshot(finalSnapshot);
       return ok({
         ...counters,
+        // Счётчик «за проход» обнуляется, если запись была заблокирована в
+        // прошлый раз. UI обязан видеть все блокировки в очереди, иначе покажет
+        // «Синхронизировано» при неотправленных записях.
+        blocked: statusCount(finalSnapshot.outbox, 'blocked'),
         pending: statusCount(finalSnapshot.outbox, 'pending'),
         anomalies: anomalies.concat(projection.anomalies),
         projection,

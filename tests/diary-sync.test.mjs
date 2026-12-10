@@ -247,4 +247,10 @@ test('конфликт ID с другим payload блокируется без 
   assert.equal(snapshot.outbox[0].status, 'blocked');
   const stored = await server.transport._get(path);
   assert.equal(stored.reason, 'Чужое', 'сервер не перезаписан');
+
+  // Повторный проход не отправляет уже заблокированную запись, но итоговый
+  // счётчик обязан помнить о ней: иначе UI покажет «Синхронизировано».
+  const second = await a.sync.synchronize({ uid: UID, journalId: JOURNAL });
+  assert.equal(second.ok, true);
+  assert.equal(second.value.blocked, 1, 'заблокированная запись не растворилась');
 });

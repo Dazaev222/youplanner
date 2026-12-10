@@ -57,6 +57,18 @@ test('чистый браузер: существующий журнал нах�
     'найденный id должен переживать перезагрузку');
 });
 
+test('ошибка сети при поиске журнала не создаёт новый journalId', async () => {
+  const server = createMemoryServer();
+  const storage = memoryStorage();
+  server.state.offline = true;
+
+  const result = await compose({ server, storage, dbName: 'journal-network-error' });
+  assert.equal(result.ok, false, JSON.stringify(result));
+  assert.equal(result.error.code, 'ONLINE_REQUIRED');
+  assert.equal(storage.getItem(`${DIARY_JOURNAL_KEY_PREFIX}.${UID}`), null,
+    'id не должен появляться, пока сервер не подтвердил отсутствие журналов');
+});
+
 test('пустой сервер: журнал генерируется и запоминается как раньше', async () => {
   const server = createMemoryServer();
   const storage = memoryStorage();
