@@ -13,9 +13,13 @@ const SENDABLE = new Set(['pending', 'unknown']);
 // AUTH_REQUIRED — не конфликт данных: вход может восстановиться, и запись
 // обязана уйти повторно. Настоящие конфликты (CONFLICT_ID и прочие blocked)
 // повторять нельзя — их владелец разбирает вручную.
-function isSendable(entry, status) {
+//
+// Причина блокировки — тоже изменяемое состояние прохода: запись, которую
+// только что заблокировал CONFLICT_ID, нельзя снова считать auth-блокировкой
+// по error из старого снимка очереди.
+function isSendable(status, reason) {
   if (SENDABLE.has(status)) return true;
-  return status === 'blocked' && entry.error === 'AUTH_REQUIRED';
+  return status === 'blocked' && reason === 'AUTH_REQUIRED';
 }
 
 function statusCount(outbox, status) {
@@ -175,7 +179,10 @@ export function createSyncQueue({ store, repository, clock = { now: () => Date.n
     if (created.error.code === 'CONFLICT_RECONFIRM') {
       const reconciled = await reconcileEntry(uid, journalId, entry);
       if (!reconciled.ok) return reconciled;
-      return ok({ status: reconciled.value.status === 'acknowledged' ? 'acknowledged' : 'blocked' });
+      return ok({
+        status: reconciled.value.status === 'acknowledged' ? 'acknowledged' : 'blocked',
+        error: reconciled.value.reason,
+      });
     }
     if (created.error.code === 'UNKNOWN_COMMIT') {
       await store.updateOutbox({
@@ -204,7 +211,7 @@ export function createSyncQueue({ store, repository, clock = { now: () => Date.n
       error: created.error.code,
       attempts: entry.attempts + 1,
     });
-    return ok({ status: 'blocked' });
+    return ok({ status: 'blocked', error: created.error.code });
   }
 
   function dependenciesSatisfied(entry, statuses) {
@@ -246,6 +253,13 @@ export function createSyncQueue({ store, repository, clock = { now: () => Date.n
 
       const snapshot = await store.readSnapshot({ uid, journalId });
       const statuses = new Map(snapshot.outbox.map((entry) => [entry.operationId, entry.status]));
+      // Причина блокировки из текущего прохода, а не из снимка: иначе
+      // CONFLICT_ID внутри прохода снова выглядел бы как AUTH_REQUIRED.
+      const reasons = new Map(snapshot.outbox.map((entry) => [entry.operationId, entry.error]));
+      const remember = (operationId, status, error) => {
+        statuses.set(operationId, status);
+        reasons.set(operationId, error);
+      };
       const anomalies = [...merged.value];
       const counters = { sent: 0, acknowledged: 0, unknown: 0, blocked: 0 };
       const deferredUnknown = new Set();
@@ -255,7 +269,8 @@ export function createSyncQueue({ store, repository, clock = { now: () => Date.n
         progressed = false;
         for (const entry of snapshot.outbox) {
           const current = statuses.get(entry.operationId);
-          if (!isSendable(entry, current) || deferredUnknown.has(entry.operationId)) continue;
+          if (!isSendable(current, reasons.get(entry.operationId))
+            || deferredUnknown.has(entry.operationId)) continue;
 
           if (!dependenciesSatisfied(entry, statuses)) {
             if (dependencyBlocked(entry, statuses)) {
@@ -263,7 +278,7 @@ export function createSyncQueue({ store, repository, clock = { now: () => Date.n
                 uid, journalId, operationId: entry.operationId, status: 'blocked',
                 error: 'DEPENDENCY_MISSING',
               });
-              statuses.set(entry.operationId, 'blocked');
+              remember(entry.operationId, 'blocked', 'DEPENDENCY_MISSING');
               counters.blocked += 1;
               progressed = true;
             }
@@ -274,20 +289,20 @@ export function createSyncQueue({ store, repository, clock = { now: () => Date.n
           if (!result.ok) {
             if (result.error.code === 'ONLINE_REQUIRED'
               || result.error.code === 'AUTH_REQUIRED') {
-              statuses.set(entry.operationId, 'pending');
+              remember(entry.operationId, 'pending', result.error.code);
               return fail(result.error.code, result.error.message, {
                 ...result.error.details,
                 ...counters,
               }, true);
             }
-            statuses.set(entry.operationId, 'blocked');
+            remember(entry.operationId, 'blocked', result.error.code);
             counters.blocked += 1;
             progressed = true;
             continue;
           }
-          statuses.set(entry.operationId, result.value.status);
+          remember(entry.operationId, result.value.status, result.value.error);
           if (result.value.status === 'sent') {
-            statuses.set(entry.operationId, 'acknowledged');
+            remember(entry.operationId, 'acknowledged', undefined);
             counters.sent += 1;
           } else if (result.value.status === 'acknowledged') counters.acknowledged += 1;
           else if (result.value.status === 'unknown') {

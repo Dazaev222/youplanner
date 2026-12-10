@@ -309,3 +309,39 @@ test('ранее заблокированная AUTH_REQUIRED запись по�
   assert.equal(result.ok, true);
   assert.equal(result.value.sent, 1, 'auth-блокировка не должна быть вечной');
 });
+
+test('AUTH_REQUIRED не зацикливается, если повтор упёрся в CONFLICT_ID', async () => {
+  const server = createMemoryServer();
+  const a = await makeDevice(server, 'dev-a');
+  const event = eventPayload('event-a', BASE + 1000);
+  await addEvent(a, event, 'operation-a');
+  // Сервер уже содержит тот же путь с другим содержимым: повтор упрётся в него.
+  await server.transport._seed(
+    `diaryV1/${UID}/journals/${JOURNAL}/events/event-a`,
+    eventPayload('event-a', BASE + 1000, { reason: 'Другая причина' }),
+  );
+  // Состояние из прошлой версии: запись заблокирована по AUTH_REQUIRED.
+  await a.store.updateOutbox({
+    uid: UID, journalId: JOURNAL, operationId: 'operation-a',
+    status: 'blocked', error: 'AUTH_REQUIRED',
+  });
+
+  // Считаем именно попытки отправки, а не успешные create.
+  let attempts = 0;
+  const create = server.transport.create.bind(server.transport);
+  server.transport.create = async (path, value) => {
+    attempts += 1;
+    return create(path, value);
+  };
+
+  const first = await a.sync.synchronize({ uid: UID, journalId: JOURNAL });
+  assert.equal(first.ok, true);
+  assert.equal(first.value.blocked, 1, 'конфликт обязан остаться блокировкой');
+  assert.equal(attempts, 1,
+    'переход AUTH_REQUIRED → CONFLICT_ID не должен повторять отправку в том же проходе');
+
+  const second = await a.sync.synchronize({ uid: UID, journalId: JOURNAL });
+  assert.equal(second.ok, true);
+  assert.equal(second.value.blocked, 1);
+  assert.equal(attempts, 1, 'заблокированная по CONFLICT_ID запись не отправляется снова');
+});
