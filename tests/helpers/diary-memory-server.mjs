@@ -11,6 +11,9 @@ export function createMemoryServer() {
   const state = {
     offline: false,
     permissionDenied: false,
+    // Чтение разрешено, запись — нет: сценарий AUTH_REQUIRED именно на create
+    // (токен истёк между чтением журнала и отправкой записи).
+    denyWrites: false,
     loseResponseFor: new Set(),
   };
 
@@ -45,7 +48,7 @@ export function createMemoryServer() {
 
     async create(path, value) {
       if (state.offline) return { ok: false, error: { code: 'OFFLINE', message: 'offline' } };
-      if (!isAllowed(path)) {
+      if (!isAllowed(path) || state.denyWrites) {
         return { ok: false, error: { code: 'PERMISSION_DENIED', message: 'denied' } };
       }
       if (data.has(path)) {

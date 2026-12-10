@@ -210,7 +210,7 @@ const ASSETS = ['./', './index.html', './manifest.json', './icon-180.png', './ic
   './js/harness/diary-ui/index.js', './js/harness/diary-ui/session.js',
   './js/harness/diary-ui/dom.js', './js/harness/diary-ui/dialogs.js',
   './js/harness/diary-ui/history.js', './js/harness/diary-ui/view-model.js',
-  './js/harness/diary-ui/leave.js',
+  './js/harness/diary-ui/leave.js', './js/harness/diary-ui/status.js',
   './js/harness/diary-ui/milestones.js', './js/harness/diary-ui/settings.js', './js/harness/diary-ui/categories.js', './js/harness/diary-ui/analysis.js', './js/harness/diary-ui/overview.js',
   './js/harness/diary/index.js', './js/harness/diary/composition.js',
   './js/harness/diary/analysis.js', './js/harness/diary/backup.js',

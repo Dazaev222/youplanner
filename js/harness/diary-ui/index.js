@@ -7,6 +7,7 @@ import { buildDiaryViewModel, tickDiaryViewModel, durationParts, formatDiaryDura
 import { calculateRingProgress } from './milestones.js';
 import { renderSettings } from './settings.js';
 import { leaveDecision, SAVING_MESSAGE } from './leave.js';
+import { syncStatusText } from './status.js';
 
 export function mountDiary({ onBack, version = '', initialScreen = 'home', compositionFactory = createDiaryComposition, onSubmitDiaryAnalysis } = {}) {
   const root = document.getElementById('diary-view');
@@ -77,7 +78,7 @@ export function mountDiary({ onBack, version = '', initialScreen = 'home', compo
     try {
       const result = await ctx.service.synchronize();
       if (dead) return;
-      status.textContent = result.ok ? (result.value.blocked ? 'Есть заблокированные записи · проверьте данные' : result.value.skipped ? 'Синхронизация уже выполняется' : result.value.unknown ? 'Результат отправки уточняется' : result.value.pending ? `Ожидает отправки: ${result.value.pending}` : 'Данные синхронизированы') : message(result.error);
+      status.textContent = syncStatusText(result);
       // Успешная синхронизация — точка смены данных: кэш пересобирается один
       // раз, секундный tick дальше работает только с ним.
       if (result.ok) {

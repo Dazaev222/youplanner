@@ -10,6 +10,14 @@ import { normalizeRecord } from './schema.js';
 
 const SENDABLE = new Set(['pending', 'unknown']);
 
+// AUTH_REQUIRED — не конфликт данных: вход может восстановиться, и запись
+// обязана уйти повторно. Настоящие конфликты (CONFLICT_ID и прочие blocked)
+// повторять нельзя — их владелец разбирает вручную.
+function isSendable(entry, status) {
+  if (SENDABLE.has(status)) return true;
+  return status === 'blocked' && entry.error === 'AUTH_REQUIRED';
+}
+
 function statusCount(outbox, status) {
   return outbox.filter((entry) => entry.status === status).length;
 }
@@ -183,6 +191,14 @@ export function createSyncQueue({ store, repository, clock = { now: () => Date.n
       });
       return fail('ONLINE_REQUIRED', created.error.message, created.error.details, true);
     }
+    if (created.error.code === 'AUTH_REQUIRED') {
+      // Не блокируем: после повторного входа запись должна уйти сама.
+      await store.updateOutbox({
+        uid, journalId, operationId: entry.operationId, status: 'pending',
+        attempts: entry.attempts + 1,
+      });
+      return fail('AUTH_REQUIRED', created.error.message, created.error.details, true);
+    }
     await store.updateOutbox({
       uid, journalId, operationId: entry.operationId, status: 'blocked',
       error: created.error.code,
@@ -239,7 +255,7 @@ export function createSyncQueue({ store, repository, clock = { now: () => Date.n
         progressed = false;
         for (const entry of snapshot.outbox) {
           const current = statuses.get(entry.operationId);
-          if (!SENDABLE.has(current) || deferredUnknown.has(entry.operationId)) continue;
+          if (!isSendable(entry, current) || deferredUnknown.has(entry.operationId)) continue;
 
           if (!dependenciesSatisfied(entry, statuses)) {
             if (dependencyBlocked(entry, statuses)) {
@@ -256,9 +272,10 @@ export function createSyncQueue({ store, repository, clock = { now: () => Date.n
 
           const result = await sendEntry(uid, journalId, entry, statuses);
           if (!result.ok) {
-            if (result.error.code === 'ONLINE_REQUIRED') {
+            if (result.error.code === 'ONLINE_REQUIRED'
+              || result.error.code === 'AUTH_REQUIRED') {
               statuses.set(entry.operationId, 'pending');
-              return fail('ONLINE_REQUIRED', result.error.message, {
+              return fail(result.error.code, result.error.message, {
                 ...result.error.details,
                 ...counters,
               }, true);
@@ -286,11 +303,13 @@ export function createSyncQueue({ store, repository, clock = { now: () => Date.n
       const fingerprint = await hashSnapshot(finalSnapshot);
       return ok({
         ...counters,
-        // Счётчик «за проход» обнуляется, если запись была заблокирована в
-        // прошлый раз. UI обязан видеть все блокировки в очереди, иначе покажет
-        // «Синхронизировано» при неотправленных записях.
+        // Все счётчики берутся из финальной очереди, а не только из этого
+        // прохода: запись, застрявшая в sending/unknown или заблокированная
+        // раньше, обязана не давать UI показать «Синхронизировано».
         blocked: statusCount(finalSnapshot.outbox, 'blocked'),
         pending: statusCount(finalSnapshot.outbox, 'pending'),
+        sending: statusCount(finalSnapshot.outbox, 'sending'),
+        unknown: statusCount(finalSnapshot.outbox, 'unknown'),
         anomalies: anomalies.concat(projection.anomalies),
         projection,
         fingerprint,

@@ -23,10 +23,7 @@ import { sanitizeTombstones } from '../data/habits.js';
 // дневник — в КОРНЕ /diaryV1/$ownerUid/... (database.rules.json). Раньше
 // composition.js склеивал FIREBASE_URL + 'diaryV1', получался путь
 // /<узел-планировщика>/diaryV1/... — правил для него нет, запись отклонялась.
-// Если у кого-то остались данные по старому пути (например, при кастомных
-// правилах), переносите вручную: <узел-планировщика>/diaryV1 -> /diaryV1,
-// сохраняя uid/journals. Официальные правила такой узел не разрешают, поэтому
-// штатных данных там быть не должно.
+// Проверено: старый узел пуст, миграция не требуется.
 export const FIREBASE_ROOT_URL = 'https://youplanner-5c2f5-default-rtdb.firebaseio.com';
 export const FIREBASE_URL = 'https://youplanner-5c2f5-default-rtdb.firebaseio.com/youplanner-d8aaea12-60e6-4ac9-973c-46c19b387cd9';
 // Бэкапы живут ОТДЕЛЬНЫМ корнем, а не ребёнком синхронизируемого узла:

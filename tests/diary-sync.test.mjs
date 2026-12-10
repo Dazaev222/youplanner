@@ -254,3 +254,58 @@ test('конфликт ID с другим payload блокируется без 
   assert.equal(second.ok, true);
   assert.equal(second.value.blocked, 1, 'заблокированная запись не растворилась');
 });
+
+test('sending из прошлого прохода виден в итоговом результате', async () => {
+  const server = createMemoryServer();
+  const a = await makeDevice(server, 'dev-a');
+  await addEvent(a, eventPayload('event-a', BASE + 1000), 'operation-a');
+  // Незавершённая отправка (падение между create и записью статуса).
+  await a.store.updateOutbox({
+    uid: UID, journalId: JOURNAL, operationId: 'operation-a', status: 'sending',
+  });
+
+  const result = await a.sync.synchronize({ uid: UID, journalId: JOURNAL });
+  assert.equal(result.ok, true);
+  assert.equal(result.value.sending, 1,
+    'sending обязан попасть в результат, иначе UI покажет «Синхронизировано»');
+});
+
+test('AUTH_REQUIRED при create не блокирует запись: повтор после входа', async () => {
+  const server = createMemoryServer();
+  const a = await makeDevice(server, 'dev-a');
+  await addEvent(a, eventPayload('event-a', BASE + 1000), 'operation-a');
+
+  // Чтение журнала разрешено, запись — нет: токен истёк между шагами.
+  server.state.denyWrites = true;
+  const first = await a.sync.synchronize({ uid: UID, journalId: JOURNAL });
+  assert.equal(first.ok, false);
+  assert.equal(first.error.code, 'AUTH_REQUIRED');
+
+  const waiting = await a.store.readSnapshot({ uid: UID, journalId: JOURNAL });
+  assert.equal(waiting.outbox[0].status, 'pending',
+    'auth-ошибка не должна блокировать запись навсегда');
+
+  // Владелец снова вошёл — запись обязана уйти без ручного вмешательства.
+  server.state.denyWrites = false;
+  const second = await a.sync.synchronize({ uid: UID, journalId: JOURNAL });
+  assert.equal(second.ok, true);
+  assert.equal(second.value.sent, 1);
+
+  const sent = await a.store.readSnapshot({ uid: UID, journalId: JOURNAL });
+  assert.equal(sent.outbox[0].status, 'acknowledged');
+});
+
+test('ранее заблокированная AUTH_REQUIRED запись повторяется', async () => {
+  const server = createMemoryServer();
+  const a = await makeDevice(server, 'dev-a');
+  await addEvent(a, eventPayload('event-a', BASE + 1000), 'operation-a');
+  // Состояние из прошлой версии: запись уже лежит blocked с кодом AUTH_REQUIRED.
+  await a.store.updateOutbox({
+    uid: UID, journalId: JOURNAL, operationId: 'operation-a',
+    status: 'blocked', error: 'AUTH_REQUIRED',
+  });
+
+  const result = await a.sync.synchronize({ uid: UID, journalId: JOURNAL });
+  assert.equal(result.ok, true);
+  assert.equal(result.value.sent, 1, 'auth-блокировка не должна быть вечной');
+});
