@@ -114,12 +114,16 @@ export function getRecord(date, habitId) {
 export function setRecord(date, habitId, value) {
   const records = loadRecords();
   const dayExisted = Object.prototype.hasOwnProperty.call(records, date);
-  const daySnapshot = dayExisted ? JSON.parse(JSON.stringify(records[date])) : null;
+  const day = dayExisted ? records[date] : null;
+  // Для отката достаточно прежнего значения одного поля: копия всего дня
+  // через JSON на каждой записи стоила обхода всех привычек дня, а день в
+  // кэше всё равно откатывается in-place (аудит 2026-12-13).
+  const hadField = day ? Object.prototype.hasOwnProperty.call(day, habitId) : false;
+  const prevValue = hadField ? day[habitId] : undefined;
   const isDelete = value === undefined || value === null || value === '';
 
   if (isDelete) {
-    const day = records[date];
-    if (!day || !Object.prototype.hasOwnProperty.call(day, habitId)) return true;
+    if (!day || !hadField) return true;
     delete day[habitId];
     // Если день опустел — удаляем и ключ даты
     if (Object.keys(day).length === 0) delete records[date];
@@ -131,7 +135,10 @@ export function setRecord(date, habitId, value) {
   if (!saveRecords(records)) {
     // Запись не удалась: откатываем только изменённый день.
     if (dayExisted) {
-      records[date] = daySnapshot;
+      if (hadField) day[habitId] = prevValue;
+      else delete day[habitId];
+      // День мог быть удалён выше как опустевший — возвращаем ключ.
+      records[date] = day;
     } else {
       delete records[date];
     }
