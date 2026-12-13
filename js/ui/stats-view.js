@@ -125,7 +125,7 @@ export function renderStatsQazaView() {
 
   const summary = document.getElementById('stats-qaza-summary');
   if (summary) {
-    summary.innerHTML = statsSummaryMarkup([
+    applyStatsSummary(summary, [
       ['done', 'Выполнено за период', String(counts.total)],
       ['average', 'Средний темп в день', average.toFixed(1).replace('.', ',')],
       ['streak', 'Текущая серия, дней', String(qazaStreak(records, today))],
@@ -134,7 +134,7 @@ export function renderStatsQazaView() {
   }
 
   const chart = document.getElementById('stats-qaza-chart');
-  if (chart) chart.innerHTML = statsChartMarkup(counts.values);
+  if (chart) applyStatsChart(chart, counts.values);
 }
 // Категория «Ураза». Источник — растущая история счётчика (§5): интерфейс
 // уразы её только пишет, читает раздел статистики. Счётчика нет — ни цифр,
@@ -149,9 +149,9 @@ export function renderStatsFastView() {
 
   const fast = loadFast();
   if (!fast) {
-    summary.innerHTML = '';
+    summary.textContent = '';
     summary.hidden = true;
-    chart.innerHTML = '';
+    chart.textContent = '';
     chart.hidden = true;
     note.textContent = 'Счётчик не заведён';
     note.hidden = false;
@@ -169,7 +169,7 @@ export function renderStatsFastView() {
   // в своды (js/data/archive.js), но начало истории — не сегодня минус год
   const since = fastHistorySince(fast);
 
-  summary.innerHTML = statsSummaryMarkup([
+  applyStatsSummary(summary, [
     ['remaining', 'Остаток', String(fast.remaining)],
     ['done', 'Возмещено за период', String(stats.done)],
     ['added', 'Добавлено за период', String(stats.added)],
@@ -179,14 +179,14 @@ export function renderStatsFastView() {
   // Истории мало — вместо графика строка текста: три столбика на всю ширину
   // читались бы как «данных достаточно», хотя это ещё начало
   if (fast.history.length < FAST_HISTORY_MIN) {
-    chart.innerHTML = '';
+    chart.textContent = '';
     chart.hidden = true;
     note.textContent = 'История копится с ' + (since === null ? '—' : since) +
       '. Данных пока мало для графика';
     note.hidden = false;
   } else {
     chart.hidden = false;
-    chart.innerHTML = statsChartMarkup(stats.values, 'Возмещено по дням');
+    applyStatsChart(chart, stats.values, 'Возмещено по дням');
     note.hidden = true;
   }
 }
@@ -210,9 +210,9 @@ export function renderStatsSleepView() {
   if (!summary || !chart || !note) return;
 
   if (!sleep || sleep.history.length === 0) {
-    summary.innerHTML = '';
+    summary.textContent = '';
     summary.hidden = true;
-    chart.innerHTML = '';
+    chart.textContent = '';
     chart.hidden = true;
     note.textContent = 'Истории сна нет';
     note.hidden = false;
@@ -225,9 +225,9 @@ export function renderStatsSleepView() {
   const inPeriod = sleepEntriesInPeriod(sleep.history, dates);
 
   if (inPeriod.length === 0) {
-    summary.innerHTML = '';
+    summary.textContent = '';
     summary.hidden = true;
-    chart.innerHTML = '';
+    chart.textContent = '';
     chart.hidden = true;
     note.textContent = 'За выбранный период записей нет';
     note.hidden = false;
@@ -254,7 +254,7 @@ export function renderStatsSleepView() {
   const averageBed = sleepAverageMinutes(bedMinutes);
   const averageWake = sleepAverageMinutes(wakeMinutes);
 
-  summary.innerHTML = statsSummaryMarkup([
+  applyStatsSummary(summary, [
     ['bed',     'Средний отбой',        averageBed === null ? '—' : sleepTimeLabel(averageBed)],
     ['wake',    'Средний подъём',       averageWake === null ? '—' : sleepTimeLabel(averageWake)],
     ['average', 'Средняя длительность', sleepFormatDuration(averageDuration)],
@@ -262,7 +262,7 @@ export function renderStatsSleepView() {
   ]);
 
   chart.hidden = false;
-  chart.innerHTML = statsChartMarkup(values, 'Длительность сна по дням');
+  applyStatsChart(chart, values, 'Длительность сна по дням');
   note.hidden = true;
 }
 // Выбранная привычка. Живёт только в интерфейсе: список обнуляет её при входе,
@@ -349,7 +349,7 @@ export function renderStatsHabitView() {
 
   const summary = document.getElementById('stats-habit-summary');
   if (summary) {
-    summary.innerHTML = statsSummaryMarkup([
+    applyStatsSummary(summary, [
       ['average', 'Средний процент за период', Math.round(calcProgress(habit, dates)) + '%'],
       ['streak', 'Текущая серия, дней', String(habitCurrentStreak(habit, today))],
       ['best', 'Лучшая серия за период, дней', String(best)],
@@ -361,11 +361,11 @@ export function renderStatsHabitView() {
   for (let i = 0; i < pairs.length; i++) values.push(pairs[i].value);
 
   const chart = document.getElementById('stats-habit-chart');
-  if (chart) chart.innerHTML = statsChartMarkup(values, 'Отметки по дням');
+  if (chart) applyStatsChart(chart, values, 'Отметки по дням');
 
   const grid = document.getElementById('stats-habit-grid');
   if (grid) {
-    grid.innerHTML = statsHabitGridMarkup(pairs);
+    applyStatsGrid(grid, pairs);
     // Свежие отметки лежат справа: без этого «Всё время» открывалось бы
     // на неделях пустоты, а сегодняшний край оставался за кадром
     grid.scrollLeft = grid.scrollWidth;
@@ -378,44 +378,182 @@ export function setStatsHabitId(value) {
   statsHabitId = value;
 }
 
-// Хелперы разметки и точечных DOM-правок экранов статистики. Жили отдельным
-// файлом (stats-helpers.js), но использовались только этим модулем — слиты
-// сюда (этап Y5).
-// Строка цифр: подпись слева, значение справа — тем же .settings-row,
-// что и список хаба. data-stat нужен проверкам, разметку не украшает.
-function statsSummaryMarkup(rows) {
-  return rows.map(function (row) {
-    return '<p class="settings-row" data-stat="' + escapeHtml(row[0]) + '">' +
-      '<span>' + escapeHtml(row[1]) + '</span>' +
-      '<span class="stats-row-value">' + escapeHtml(row[2]) + '</span></p>';
-  }).join('');
+// Точечная отрисовка блоков статистики. Раньше строка сводки, столбики
+// графика и клетки сетки собирались HTML-строкой и вставлялись через
+// innerHTML: каждый рендер разбирал разметку заново и заменял все узлы, хотя
+// менялась одна цифра (аудит 2026-12-13). Теперь блок строится один раз, а
+// повторный рендер правит только изменившиеся значения.
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function setNodeText(node, value) {
+  const next = String(value);
+  if (node.textContent !== next) node.textContent = next;
 }
-// Столбики по дням: высота — значение дня. Строка SVG собирается вручную
-// через innerHTML, как circleMarkup; библиотек нет (§4). Подпись — второй
+
+// Строка сводки: подпись слева, значение справа — тем же .settings-row, что и
+// список хаба. data-stat нужен проверкам, разметку не украшает.
+function statsSummaryRow(key, label, value) {
+  const row = document.createElement('p');
+  row.className = 'settings-row';
+  row.setAttribute('data-stat', key);
+  const name = document.createElement('span');
+  name.textContent = label;
+  const amount = document.createElement('span');
+  amount.className = 'stats-row-value';
+  amount.textContent = value;
+  row.appendChild(name);
+  row.appendChild(amount);
+  return row;
+}
+
+// Строки сопоставляются по data-stat: та же строка остаётся тем же узлом,
+// обновляется только подпись или значение.
+function applyStatsSummary(box, rows) {
+  if (!box) return;
+  const existing = typeof box.querySelectorAll === 'function'
+    ? box.querySelectorAll('.settings-row')
+    : [];
+  let same = existing.length === rows.length;
+  for (let i = 0; same && i < rows.length; i++) {
+    same = existing[i].getAttribute('data-stat') === rows[i][0];
+  }
+  if (!same) {
+    box.textContent = '';
+    for (let i = 0; i < rows.length; i++) {
+      box.appendChild(statsSummaryRow(rows[i][0], rows[i][1], rows[i][2]));
+    }
+    return;
+  }
+  for (let i = 0; i < rows.length; i++) {
+    const cells = existing[i].children;
+    setNodeText(cells[0], rows[i][1]);
+    setNodeText(cells[1], rows[i][2]);
+  }
+}
+
+// Столбики по дням: высота — значение дня. Высота 94, а не 100: самый
+// высокий столбик не должен упираться в верх графика. Подпись — второй
 // параметр: у каза и у привычек она своя, а рисование одно и то же.
-function statsChartMarkup(values, label) {
+function applyStatsChart(box, values, label) {
+  if (!box) return;
   let max = 0;
   for (let i = 0; i < values.length; i++) {
     if (values[i] > max) max = values[i];
   }
-  if (max <= 0) return '';
-
-  // 94, а не 100: самый высокий столбик не должен упираться в верх графика
-  let bars = '';
-  for (let i = 0; i < values.length; i++) {
-    if (values[i] <= 0) continue;
-    // Минимум 2 единицы: день с одним каза иначе был бы не виден
-    const height = Math.max(2, Math.round(values[i] / max * 94));
-    bars += '<rect x="' + i + '" y="' + (100 - height) + '" width="0.7" height="' +
-      height + '"></rect>';
+  if (max <= 0) {
+    box.textContent = '';
+    return;
   }
 
-  return '<svg viewBox="0 0 ' + values.length + ' 100" preserveAspectRatio="none" ' +
-    'role="img" aria-label="' + escapeHtml(label || 'Каза по дням') + '">' + bars + '</svg>';
+  const doc = box.ownerDocument || document;
+  if (typeof doc.createElementNS !== 'function') return;
+
+  const viewBox = '0 0 ' + values.length + ' 100';
+  const aria = label || 'Каза по дням';
+  let svg = typeof box.querySelector === 'function' ? box.querySelector('svg') : null;
+  if (!svg) {
+    svg = doc.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('role', 'img');
+    box.textContent = '';
+    box.appendChild(svg);
+  }
+  if (svg.getAttribute('viewBox') !== viewBox) svg.setAttribute('viewBox', viewBox);
+  if (svg.getAttribute('aria-label') !== aria) svg.setAttribute('aria-label', aria);
+
+  const bars = svg.querySelectorAll('rect');
+  let used = 0;
+  for (let i = 0; i < values.length; i++) {
+    if (values[i] <= 0) continue;
+    // Минимум 2 единицы: день с одним казом иначе был бы не виден.
+    const height = Math.max(2, Math.round(values[i] / max * 94));
+    const attrs = {
+      x: String(i),
+      y: String(100 - height),
+      height: String(height),
+    };
+    let rect = bars[used];
+    if (!rect) {
+      rect = doc.createElementNS(SVG_NS, 'rect');
+      rect.setAttribute('width', '0.7');
+      svg.appendChild(rect);
+    }
+    for (const name in attrs) {
+      if (rect.getAttribute(name) !== attrs[name]) rect.setAttribute(name, attrs[name]);
+    }
+    used++;
+  }
+  // Дней с отметками стало меньше — лишние столбики убираем.
+  while (bars.length > used) {
+    const extra = bars.pop();
+    if (typeof extra.remove === 'function') extra.remove();
+    else svg.removeChild(extra);
+  }
 }
-// Подсветка выбранного периода. Период читается для категории этого блока:
-// у каждой свой. Разметка кнопок статична, поэтому пересобирать её не нужно —
-// как у переключателя «День / Неделя»
+
+// Календарь-сетка: колонка — неделя (понедельник сверху), строка — день
+// недели. Клетки одинаковые и заданы в пикселях, поэтому ширина сетки растёт
+// вместе с числом недель, а не подгоняется под экран.
+function applyStatsGrid(box, pairs) {
+  if (!box) return;
+  if (!pairs || pairs.length === 0) {
+    box.textContent = '';
+    return;
+  }
+
+  const doc = box.ownerDocument || document;
+  if (typeof doc.createElementNS !== 'function') return;
+
+  const CELL = 10;
+  const GAP = 2;
+  const STEP = CELL + GAP;
+  // Сдвиг первого дня от понедельника: 0 — понедельник, 6 — воскресенье.
+  const offset = (parseISODate(pairs[0].date).getDay() + 6) % 7;
+  const weeks = Math.ceil((offset + pairs.length) / 7);
+  const width = String(weeks * STEP - GAP);
+  const height = String(7 * STEP - GAP);
+
+  let svg = typeof box.querySelector === 'function' ? box.querySelector('svg') : null;
+  if (!svg) {
+    svg = doc.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', 'Отметки по дням');
+    box.textContent = '';
+    box.appendChild(svg);
+  }
+  if (svg.getAttribute('width') !== width) svg.setAttribute('width', width);
+  if (svg.getAttribute('height') !== height) svg.setAttribute('height', height);
+
+  let cells = svg.querySelectorAll('rect');
+  // Геометрия зависит от первого дня периода: при другом наборе дат клетки
+  // пересобираются, иначе обновляется только состояние отметки.
+  let sameShape = cells.length === pairs.length;
+  for (let i = 0; sameShape && i < pairs.length; i++) {
+    const slot = offset + i;
+    sameShape = cells[i].getAttribute('x') === String(Math.floor(slot / 7) * STEP) &&
+      cells[i].getAttribute('y') === String(slot % 7 * STEP);
+  }
+  if (!sameShape) {
+    for (let i = 0; i < cells.length; i++) cells[i].remove();
+    cells = [];
+  }
+  for (let i = 0; i < pairs.length; i++) {
+    let rect = cells[i];
+    if (!rect) {
+      const slot = offset + i;
+      rect = doc.createElementNS(SVG_NS, 'rect');
+      rect.setAttribute('x', String(Math.floor(slot / 7) * STEP));
+      rect.setAttribute('y', String(slot % 7 * STEP));
+      rect.setAttribute('width', String(CELL));
+      rect.setAttribute('height', String(CELL));
+      rect.setAttribute('rx', '2');
+      svg.appendChild(rect);
+    }
+    const cls = 'stats-grid-day' + (pairs[i].marked ? ' is-on' : '');
+    if (rect.getAttribute('class') !== cls) rect.setAttribute('class', cls);
+  }
+}
+
 function markStatsPeriod(boxId) {
   const box = document.getElementById(boxId);
   if (!box) return;
@@ -432,26 +570,3 @@ function setStatsValue(selector, value) {
 // Клетки одинаковые и заданы в пикселях, поэтому ширина сетки растёт вместе
 // с числом недель, а не подгоняется под экран: на телефоне её прокручивает
 // контейнер. Новых переменных палитры нет — цвета берёт §9
-function statsHabitGridMarkup(pairs) {
-  if (!pairs || pairs.length === 0) return '';
-
-  const CELL = 10;
-  const GAP = 2;
-  const STEP = CELL + GAP;
-
-  // Сдвиг первого дня от понедельника: 0 — понедельник, 6 — воскресенье
-  const offset = (parseISODate(pairs[0].date).getDay() + 6) % 7;
-  const weeks = Math.ceil((offset + pairs.length) / 7);
-
-  let cells = '';
-  for (let i = 0; i < pairs.length; i++) {
-    const slot = offset + i;
-    cells += '<rect class="stats-grid-day' +
-      (pairs[i].marked ? ' is-on' : '') +
-      '" x="' + Math.floor(slot / 7) * STEP + '" y="' + slot % 7 * STEP +
-      '" width="' + CELL + '" height="' + CELL + '" rx="2"></rect>';
-  }
-
-  return '<svg width="' + (weeks * STEP - GAP) + '" height="' + (7 * STEP - GAP) +
-    '" role="img" aria-label="Отметки по дням">' + cells + '</svg>';
-}

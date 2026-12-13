@@ -24,6 +24,8 @@
 //     blob:-URL (js/app.js:1217,1270,1237; js/data/image.js:43-51),
 //     вложения ассистента data:-URL (js/ui/assistant-view.js:979,
 //     js/ui/assistant-pdf.js:419);
+//   * svg-пространства имён в js/ui/stats-view.js (w3.org) — идентификатор для
+//     createElementNS, запросов не делает: парсер их пропускает (см. jsNetworkHosts);
 //   * pdf.js — воркер same-origin: js/ui/assistant-pdf.js:446 задаёт
 //     workerSrc прямым путём (js/vendor/pdf.worker.min.mjs), pdf.min.mjs
 //     создаёт new Worker(url, {type:'module'}), blob-обёртка (_createCDNWrapper)
@@ -98,10 +100,16 @@ function listAppJs() {
 // не является и потому не попадает — он same-origin, его покрывает 'self'.
 function jsNetworkHosts() {
   const hosts = new Set();
+  // XML-пространства имён (http://www.w3.org/2000/svg в js/ui/stats-view.js) —
+  // идентификаторы узлов, а не адреса: createElementNS запросов не делает.
+  // По ним сеть не ходит, поэтому в connect-src их нет и быть не должно.
+  const ignored = ['www.w3.org'];
   for (const file of listAppJs()) {
     const source = readFileSync(join(ROOT, file), 'utf8');
     for (const m of source.matchAll(/\b(?:https?|wss?):\/\/([a-z0-9.-]+)/gi)) {
-      hosts.add(m[1].toLowerCase());
+      const host = m[1].toLowerCase();
+      if (ignored.indexOf(host) >= 0) continue;
+      hosts.add(host);
     }
   }
   return [...hosts];
