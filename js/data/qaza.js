@@ -178,8 +178,12 @@ export function loadQaza(skipSave = false) {
   // Курсор обязан указывать на намаз с остатком > 0
   normalizeQazaCursor(qaza);
 
+  // Запись только при фактическом изменении: нормализация на старте обычно
+  // ничего не меняет, а перезапись стоит сериализации раздела, записи в
+  // localStorage и события data:changed (аудит 2026-12-13).
   if (!skipSave) {
-    saveNormalized(function () { saveQaza(qaza); });
+    const next = JSON.stringify(qaza);
+    if (next !== raw) saveNormalized(function () { saveQaza(qaza); });
   }
   return qaza;
 }
