@@ -167,6 +167,11 @@ let detailAdd = null;          // «Добавить» полноэкранно�
 // фокус не вернула бы — браузер отдал бы его body. Поэтому при закрытии ищем
 // актуальный узел того же места.
 let gridAdd = {};
+// Снимок последнего рендера сетки: режим, день, порядок строк и отпечатки
+// задач. По нему повторный рендер меняет только изменившиеся строки
+// (аудит 2026-12-13): на слабом устройстве полная пересборка четырёх
+// карточек на каждое сохранение задачи заметна.
+let gridSnapshot = null;
 let submitting = false;        // одна точка submit: второй Enter не дублирует
 
 // Стек листов поверх экрана. Порядок — нижний первым, верхний последним; Escape
@@ -2918,6 +2923,91 @@ export function handleMatrixNavigation(toView) {
 
 /* --- Экран ---------------------------------------------------------------- */
 
+// Отпечаток задачи для сравнения рендеров. Строка зависит от многих полей
+// (срок, приоритет, расписание, заметки), поэтому берём задачу целиком:
+// сериализация дешевле, чем пересборка DOM, и не расходится со списком полей.
+function taskPrint(task) {
+  return JSON.stringify(task);
+}
+
+// Состав сетки: порядок строк по квадрантам и отпечатки задач.
+function gridSignature(now) {
+  const groups = groupByQuadrant(tasks, now, showDone);
+  const prints = {};
+  const ids = [];
+  const parts = [];
+  for (let q = 0; q < QUADRANTS.length; q++) {
+    const list = groups[QUADRANTS[q].id];
+    const local = [];
+    for (let i = 0; i < list.length; i++) {
+      ids.push(list[i].id);
+      prints[list[i].id] = taskPrint(list[i]);
+      local.push(list[i].id);
+    }
+    parts.push(QUADRANTS[q].id + ':' + local.join(','));
+  }
+  // Шапка сетки зависит не только от задач: счётчик просроченных и плашка
+  // про хранение. Их изменение требует полной пересборки, а не патча строк.
+  const visible = showDone
+    ? activeTasks(tasks).concat(doneTasks(tasks))
+    : activeTasks(tasks);
+  let overdue = 0;
+  for (let i = 0; i < visible.length; i++) {
+    if (isOverdue(visible[i], now)) overdue++;
+  }
+  const chrome = overdue + '|' + (plannerOwnerUid() || '');
+  // День — ISO-ключ: today() отдаёт новый Date на каждый вызов, и по объекту
+  // снимок никогда бы не совпал со следующим рендером.
+  return { day: toISODate(now), showDone: showDone, order: parts.join(';'),
+    chrome: chrome, ids: ids, prints: prints };
+}
+
+function taskById(id) {
+  for (let i = 0; i < tasks.length; i++) {
+    if (tasks[i].id === id) return tasks[i];
+  }
+  return null;
+}
+
+// Точечное обновление: состав и порядок строк те же, поэтому пересобираем
+// только строки задач с изменившимся отпечатком. Возвращает false, когда
+// сетку нужно строить с нуля (сменился режим, день, состав или порядок).
+function tryPatchGrid(screen, now) {
+  const prev = gridSnapshot;
+  if (!prev || prev.day !== toISODate(now) || prev.showDone !== showDone) return false;
+  const next = gridSignature(now);
+  if (prev.order !== next.order) return false;
+  if (prev.chrome !== next.chrome) return false;
+  // Селекторы нужны, чтобы найти живые строки. В средах без них (упрощённый
+  // DOM в тестах) сетку строим целиком — точечный путь не обязателен.
+  if (typeof screen.querySelector !== 'function' ||
+      typeof screen.querySelectorAll !== 'function') return false;
+  if (!screen.querySelector('.matrix-grid')) return false;
+
+  const domRows = screen.querySelectorAll('.matrix-task');
+  if (domRows.length !== next.ids.length) return false;
+  const byId = {};
+  for (let i = 0; i < domRows.length; i++) byId[domRows[i].dataset.taskId] = domRows[i];
+
+  for (let i = 0; i < next.ids.length; i++) {
+    const id = next.ids[i];
+    if (prev.prints[id] === next.prints[id]) continue;
+    const row = byId[id];
+    const task = taskById(id);
+    if (!row || !task) return false;
+    // Строка остаётся тем же узлом (её держат ссылки фокуса и тестов),
+    // меняется только содержимое.
+    const fresh = taskRow(task, now);
+    row.className = fresh.className;
+    row.textContent = '';
+    while (fresh.children.length) {
+      row.appendChild(fresh.removeChild(fresh.children[0]));
+    }
+  }
+  gridSnapshot = next;
+  return true;
+}
+
 export function renderMatrixView() {
   const host = document.getElementById('matrix-view');
   if (!host) return;
@@ -2928,6 +3018,12 @@ export function renderMatrixView() {
   // слоем: на этом держится и «не теряет текст», и будущий вложенный
   // календарь, и возврат фокуса.
   const screen = document.getElementById('matrix-screen') || host;
+
+  if (!archiveOpen && !openQuadrant && gridSnapshot && tryPatchGrid(screen, now)) {
+    syncOverlayChrome();
+    return;
+  }
+
   screen.textContent = '';
   detailAdd = null;
 
@@ -2935,6 +3031,7 @@ export function renderMatrixView() {
   else if (openQuadrant) renderDetail(screen, now);
   else renderGrid(screen, now);
 
+  gridSnapshot = (!archiveOpen && !openQuadrant) ? gridSignature(now) : null;
   syncOverlayChrome();
 }
 
