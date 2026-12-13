@@ -198,17 +198,21 @@ export function init() {
   // Межвкладочная страховка: событие storage приходит только из других
   // вкладок, поэтому с write-through в текущей оно не конфликтует.
   window.addEventListener('storage', function (event) {
-    if (event.key === null || event.key === STORAGE_KEYS.records) invalidateRecordsCache();
-    // Чужая запись qaza-разделов (другая вкладка) обязана попасть в память:
-    // иначе следующий локальный saveQaza перезатрёт её LWW-конвертом со
-    // свежим временем, и правка другой вкладки потеряется. Порядок тот же,
-    // что у sync:applied ниже: сначала состояние (skipSave — чтение не
+    // Одна точка решения: какие ключи чужих вкладок требуют действий и что
+    // именно. Сброс кэша записей без перерисовки оставлял экран со старыми
+    // ячейками, если обмен писал только records (аудит 2026-12-13).
+    const key = event.key;
+    const recordsChanged = key === null || key === STORAGE_KEYS.records;
+    const qazaChanged = key === null || key === QAZA_STORAGE_KEY ||
+      key === QAZA_LOG_KEY;
+    if (!recordsChanged && !qazaChanged) return;
+    if (recordsChanged) invalidateRecordsCache();
+    // Чужая запись qaza-разделов обязана попасть в память: иначе следующий
+    // локальный saveQaza перезатрёт её LWW-конвертом со свежим временем.
+    if (qazaChanged) setQazaState(loadQaza(true));
+    // Порядок как у sync:applied: сначала состояние (skipSave — чтение не
     // «правка»), затем guarded-перерисовка.
-    if (event.key === null || event.key === QAZA_STORAGE_KEY ||
-        event.key === QAZA_LOG_KEY) {
-      setQazaState(loadQaza(true));
-      renderAfterRemoteDataGuarded();
-    }
+    renderAfterRemoteDataGuarded();
   });
 
   appState.habits = loadHabits();
