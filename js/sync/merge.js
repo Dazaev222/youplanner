@@ -687,6 +687,15 @@ export function mergeHabitsById(localHabits, cloudHabits, cloudWins, opts) {
 // снимка — иначе вычищенные removeHabit записи возвращаются при первой же
 // сверке, и PUT кладёт их обратно на сервер (аудит 2026-10-31). Локальные
 // поля не трогаются: слияние аддитивно и локальное не стирает.
+// Запись дня — { value, level } или скаляр старой схемы. Сравниваем по
+// смыслу: сериализация обоих значений на каждое поле каждой сверки дорога
+// (аудит 2026-12-13), а порядок ключей в облачном объекте ничего не значит.
+function sameRecordEntry(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a) || Array.isArray(b)) return false;
+  return a.value === b.value && a.level === b.level;
+}
 export function mergeRecordsByDay(localRecords, cloudRecords, cloudWins, opts) {
   const tombstones = opts && opts.tombstones && typeof opts.tombstones === 'object'
     && !Array.isArray(opts.tombstones) ? opts.tombstones : null;
@@ -725,7 +734,7 @@ export function mergeRecordsByDay(localRecords, cloudRecords, cloudWins, opts) {
         day[field] = cloudDay[field];
         continue;
       }
-      if (JSON.stringify(day[field]) !== JSON.stringify(cloudDay[field])) {
+      if (!sameRecordEntry(day[field], cloudDay[field])) {
         day[field] = cloudDay[field];
       }
     }
