@@ -174,7 +174,7 @@
 // явным статусом «Идёт сохранение. Подождите…» (leave.js в precache).
 // v69 (v68 -> v69): уникальный ownerId вкладки для sync-lease, поиск
 // существующего journalId на сервере, битый JSON — INVALID_RESPONSE.
-const CACHE = 'youplanner-v69';
+const CACHE = 'youplanner-v70';
 // Иконки — все из manifest.json: отсутствующая в кэше иконка ломала бы
 // офлайн-установку PWA (аудит 2026-10-31: icon-512.png не кэшировался)
 const ASSETS = ['./', './index.html', './manifest.json', './icon-180.png', './icon-512.png', './icon.svg',
@@ -187,9 +187,9 @@ const ASSETS = ['./', './index.html', './manifest.json', './icon-180.png', './ic
   // PWA-пульт Harness (ТЗ U5): только селекторы экрана ПК-агента
   './styles/harness.css',
   './styles/mobile.css', './styles/matrix.css',
-  // pdf.js для чтения PDF в ассистенте: локальные копии вместо CDN —
-  // офлайн-PWA разбирает файлы без сети
-  './js/vendor/pdf.min.mjs', './js/vendor/pdf.worker.min.mjs',
+  // pdf.js (1.7 МБ) в precache не кладём: он нужен только ассистенту и
+  // подключается лениво (js/ui/assistant-pdf.js). Файлы остаются в js/vendor
+  // и кэшируются обычной стратегией при первом использовании (аудит 2026-12-13).
   './js/data/firebase-auth.js',
   // PWA-пульт Harness (ТЗ U5): адаптер Bridge-Firebase, чат, контроллер
   // подтверждений и композиция маршрута
