@@ -512,6 +512,41 @@ test('delete: реплика не записана (квота) — индекс
   assert.equal(popupOf(doc), null, 'и попап по такому пузырю не открывается');
 });
 
+test('delete: при полной истории удаление вопроса не задевает ответ', async () => {
+  const fetchImpl = deferredFetch();
+  const app = loadApp({ fetchImpl });
+  const doc = bindDoc(app.sandbox, makeDoc());
+  wire(app, doc);
+  const full = [];
+  for (let i = 0; i < 50; i++) {
+    full.push({ role: i % 2 ? 'assistant' : 'user', content: 'реплика ' + i });
+  }
+  seeded(app, full);
+
+  assert.equal(app.context.onAssistantSubmit('новый вопрос'), true);
+  fetchImpl.resolveReply('свежий ответ');
+  await settle();
+
+  const nodes = bubbles(doc);
+  const question = nodes.filter(n => n.className.includes('assistant-msg-user')).pop();
+  const answer = nodes.filter(n => n.getAttribute('data-msg-id') && n !== question).pop();
+  assert.ok(question && answer, 'оба пузыря получили id');
+  assert.equal(question.getAttribute('data-msg-index'), '49', 'у вопроса устаревший индекс');
+  assert.equal(answer.getAttribute('data-msg-index'), '49', 'у ответа тот же индекс');
+  assert.notEqual(question.getAttribute('data-msg-id'), answer.getAttribute('data-msg-id'),
+    'id пузырей различаются');
+
+  longPressOn(doc, question);
+  const confirmBtn = popupOf(doc).children.find((c) => c.tagName === 'button');
+  confirmBtn.fire('click');
+
+  const after = stored(app.sandbox);
+  assert.equal(after.length, 49, 'удалена одна реплика, а не две');
+  assert.ok(!after.some(m => m.content === 'новый вопрос'), 'удалён именно вопрос');
+  assert.equal(after[after.length - 1].content, 'свежий ответ', 'ответ на месте');
+  assert.equal(bubbles(doc)[bubbles(doc).length - 1].textContent, 'свежий ответ');
+});
+
 /* --- контекст запроса ---------------------------------------------------- */
 
 test('delete: контекст запроса читается заново — удалённое не уезжает в модель', () => {

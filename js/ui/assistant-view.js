@@ -216,6 +216,11 @@ function readHistory() {
 function pushHistory(role, content, context) {
   const history = readHistory();
   const entry = { role: role, content: content };
+  // Стабильный id: при полной истории позиция в массиве у новых реплик одна
+  // и та же, поэтому пузырь привязывается к реплике id, а не к индексу
+  do {
+    entry.id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  } while (history.some(function (m) { return m.id === entry.id; }));
   // Контекстные реплики (анализ Дневника в чат): по contextKind+requestId связаны
   // «прошу анализ» и ответ модели, по contextFingerprint — сам источник истории
   if (context && context.contextKind) {
@@ -260,6 +265,8 @@ function markBubbleDeletable(node, index) {
   if (!node || typeof node.setAttribute !== 'function') return null;
   if (!(index >= 0)) return null;
   node.setAttribute('data-msg-index', String(index));
+  const entry = readHistory()[index];
+  if (entry && entry.id) node.setAttribute('data-msg-id', String(entry.id));
   return node;
 }
 
@@ -351,12 +358,13 @@ export function bindAssistantChatLongPress(chat, options) {
   // открывается попап именно с ними — пузырь и реплика сходятся индексом,
   // а попап позиционируется по живому узлу пузыря
   let pressedIndex = null;
+  let pressedId = null;
   let pressedBubble = null;
 
   const detector = createLongPressDetector({
     onLongPress: function () {
       if (pressedIndex === null) return;
-      askAssistantDelete(pressedIndex, pressedBubble);
+      askAssistantDelete(pressedIndex, pressedBubble, pressedId);
     },
   }, options);
 
@@ -377,6 +385,7 @@ export function bindAssistantChatLongPress(chat, options) {
     const index = Number(bubble.getAttribute('data-msg-index'));
     if (!Number.isInteger(index) || index < 0) return;
     pressedIndex = index;
+    pressedId = bubble.getAttribute('data-msg-id');
     pressedBubble = bubble;
     detector.press(event);
   }
@@ -388,6 +397,7 @@ export function bindAssistantChatLongPress(chat, options) {
   function onEnd() {
     detector.release();
     pressedIndex = null;
+    pressedId = null;
     pressedBubble = null;
   }
 
@@ -432,6 +442,7 @@ export function bindAssistantChatLongPress(chat, options) {
 //   * цепочка удаления прежняя: askAssistantDelete → confirmAssistantDelete →
 //     removeHistoryAt. Данные не тронуты.
 let assistantDeleteIndex = null;
+let assistantDeleteId = null;
 let deletePopupNode = null;
 let deleteBackdropNode = null;
 
@@ -496,22 +507,32 @@ export function closeAssistantDeletePopup() {
   // Индекс снимается вместе с попапом: подтверждение после закрытия
   // удалять ничего не должно
   assistantDeleteIndex = null;
+  assistantDeleteId = null;
   return !!popup;
 }
 
-export function askAssistantDelete(index, bubble) {
+function indexById(history, id) {
+  for (let i = 0; i < history.length; i++) {
+    if (history[i].id === id) return i;
+  }
+  return -1;
+}
+
+export function askAssistantDelete(index, bubble, id) {
   const history = readHistory();
   // Индекс мог устареть (лента не перерисована после очистки/другого
   // удаления): ничего не удаляем и не открываем то, что не откроем
-  if (!history[index]) {
+  const target = id ? indexById(history, id) : -1;
+  if (id ? target < 0 : !history[index]) {
     showToast('Это сообщение уже удалено');
     return false;
   }
-  // Попап открывается ДО записи индекса: его внутренний close (чистка
-  // возможного прежнего попапа) снимает индекс — запись после открытия
-  // даёт живой индекс ровно у открытого попапа
+  // Попап открывается ДО записи цели: его внутренний close (чистка
+  // возможного прежнего попапа) снимает её — запись после открытия
+  // даёт живую цель ровно у открытого попапа
   if (!openAssistantDeletePopup(bubble)) return false;
-  assistantDeleteIndex = index;
+  assistantDeleteIndex = id ? target : index;
+  assistantDeleteId = id || null;
   return true;
 }
 
@@ -574,8 +595,18 @@ function openAssistantDeletePopup(bubble) {
 }
 
 export function confirmAssistantDelete() {
+  const id = assistantDeleteId;
   const index = assistantDeleteIndex;
   closeAssistantDeletePopup();
+  if (id !== null) {
+    // id ищем в свежей истории: за время показа попапа хвост мог сдвинуться
+    const current = indexById(readHistory(), id);
+    if (current < 0) {
+      showToast('Это сообщение уже удалено');
+      return false;
+    }
+    return removeHistoryAt(current);
+  }
   if (index === null) return false;
   return removeHistoryAt(index);
 }
@@ -813,7 +844,10 @@ function requestTail(history) {
   const tail = visible.slice(-HISTORY_SEND);
   let from = 0;
   while (from < tail.length && tail[from].role === 'assistant') from++;
-  return tail.slice(from);
+  // Служебные поля (id) в API не уходят: только роль и текст
+  return tail.slice(from).map(function (m) {
+    return { role: m.role, content: m.content };
+  });
 }
 
 // Реэкспорт чистой vision-функции под прежним именем: публичная поверхность
