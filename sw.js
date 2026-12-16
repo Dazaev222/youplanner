@@ -324,6 +324,21 @@ self.addEventListener('fetch', function (e) {
         return caches.match(e.request).then(function (cached) { return cached || resp; });
       }).catch(function () { return caches.match(e.request); })
     );
+  } else if (url.endsWith('.mjs') && new URL(url).origin === self.location.origin) {
+    // Ленивые ES-модули (pdf.js) в precache не входят: кладём успешный
+    // same-origin ответ в кэш, иначе офлайн после первого открытия пусто.
+    e.respondWith(
+      caches.match(e.request).then(function (cached) {
+        if (cached) return cached;
+        return fetch(e.request).then(function (resp) {
+          if (resp && resp.ok) {
+            const copy = resp.clone();
+            e.waitUntil(caches.open(CACHE).then(function (c) { return c.put(e.request, copy); }));
+          }
+          return resp;
+        });
+      })
+    );
   } else {
     e.respondWith(caches.match(e.request).then(function (r) { return r || fetch(e.request); }));
   }

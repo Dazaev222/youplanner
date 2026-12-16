@@ -67,6 +67,7 @@ function loadSw(options) {
       open: () => Promise.resolve({
         put: (request, response) => {
           puts.push({ url: request.url, response });
+          cache.set(request.url, response);
           return opts.putImpl ? opts.putImpl(request, response) : Promise.resolve();
         },
         addAll: () => Promise.resolve(),
@@ -227,6 +228,40 @@ test('F9: статика вне html/js/css остаётся cache-first', async
   const { response } = await runFetch(sw, { url: 'https://app.test/icon-512.png', method: 'GET' }).settle();
   assert.equal(response, cached, 'иконка берётся из кэша без сети');
   assert.equal(fetched, false);
+});
+
+test('mjs: первый запрос кладёт модуль в кэш, второй офлайн берёт из кэша', async () => {
+  const url = 'https://app.test/js/vendor/pdf.min.mjs';
+  const fresh = makeResponse({ ok: true, status: 200, url, tag: 'сеть 200' });
+  let online = true;
+  let networkCalls = 0;
+  const sw = loadSw({
+    fetchImpl: () => {
+      networkCalls++;
+      return online ? Promise.resolve(fresh) : Promise.reject(new Error('нет сети (тест)'));
+    },
+  });
+
+  const first = await runFetch(sw, { url, method: 'GET' }).settle();
+  assert.equal(first.response, fresh, 'первый запрос идёт в сеть');
+  assert.equal(sw.puts.length, 1, 'успешный .mjs кладётся в кэш');
+  assert.equal(sw.puts[0].url, url);
+  assert.equal(sw.puts[0].response.cloned, true, 'в кэш кладётся clone()');
+
+  online = false;
+  const second = await runFetch(sw, { url, method: 'GET' }).settle();
+  assert.equal(second.response, sw.puts[0].response, 'офлайн-запрос обслужен из кэша');
+  assert.equal(networkCalls, 1, 'второй запрос в сеть не ходил');
+});
+
+test('mjs: чужой origin в кэш не кладётся', async () => {
+  const url = 'https://cdn.example.org/lib.mjs';
+  const foreign = makeResponse({ ok: true, status: 200, url, tag: 'чужой 200' });
+  const sw = loadSw({ fetchImpl: () => Promise.resolve(foreign) });
+
+  const { response } = await runFetch(sw, { url, method: 'GET' }).settle();
+  assert.equal(response, foreign);
+  assert.equal(sw.puts.length, 0, 'чужой .mjs офлайн-копию деплоя не засоряет');
 });
 
 test('fetch: waitUntil ждёт завершения c.put (return внутри then)', async () => {
