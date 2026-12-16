@@ -483,9 +483,10 @@ function applyStatsChart(box, values, label) {
     }
     used++;
   }
-  // Дней с отметками стало меньше — лишние столбики убираем.
-  while (bars.length > used) {
-    const extra = bars.pop();
+  // Дней с отметками стало меньше — лишние столбики убираем по индексу:
+  // querySelectorAll отдаёт NodeList, у которого нет pop().
+  for (let i = bars.length - 1; i >= used; i--) {
+    const extra = bars[i];
     if (typeof extra.remove === 'function') extra.remove();
     else svg.removeChild(extra);
   }

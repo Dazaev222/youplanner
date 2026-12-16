@@ -192,6 +192,36 @@ test('повторный рендер статистики переисполь�
     'значения не изменились');
 });
 
+test('сокращение графика убирает столбики из настоящего NodeList без pop()', () => {
+  const app = loadApp();
+  const boxes = installStatsDom(app);
+  seed(app);
+
+  app.context.renderStatsHabitView();
+  const svg = boxes['stats-habit-chart'].querySelector('svg');
+  const rects = svg.querySelectorAll('rect');
+  assert.equal(rects.length, 3, 'до сокращения три столбика');
+
+  // Настоящий querySelectorAll отдаёт NodeList: индексы и length, но не pop().
+  const snapshot = svg.querySelectorAll;
+  svg.querySelectorAll = (selector) => {
+    const items = snapshot.call(svg, selector);
+    const list = { length: items.length };
+    items.forEach((item, i) => { list[i] = item; });
+    return list;
+  };
+
+  const today = new Date();
+  const iso = (day) => app.context.toISODate(new Date(today.getFullYear(), today.getMonth(), day));
+  app.context.setRecord(iso(2), 'h1', false);
+  app.context.setRecord(iso(3), 'h1', false);
+
+  app.context.renderStatsHabitView();
+
+  const left = snapshot.call(svg, 'rect');
+  assert.equal(left.length, 1, 'лишние столбики убраны, оставшийся на месте');
+});
+
 test('изменение отметки обновляет значение, не пересобирая блок', () => {
   const app = loadApp();
   const boxes = installStatsDom(app);
