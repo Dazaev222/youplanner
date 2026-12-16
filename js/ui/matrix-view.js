@@ -105,6 +105,12 @@ function priorityLabel(priority) {
 // остальных экранов: второго слоя подсказок здесь нет.
 const SAVE_ERROR_TEXT = 'Не удалось сохранить: память браузера занята, изменения не сохранены';
 
+// Нечитаемое хранилище (битый или не-массивный JSON) — не «пустой список»:
+// первая же правка поверх затёрла бы повреждённые данные. Экран говорит об
+// этом словами и блокирует запись до импорта копии в Настройках.
+const UNREADABLE_TEXT = 'Список задач не читается: данные в хранилище повреждены. '
+  + 'Правки заблокированы, чтобы не стереть их. Восстановить можно импортом копии в Настройках';
+
 // Иконки — один набор, один штрих (1.6), одна сетка 24×24. Многоточия в наборе
 // нет намеренно: оно ничего не обещало в имени и прятало перенос задачи.
 const ICON = {
@@ -149,6 +155,7 @@ const FUNNEL_SVG = '<svg class="matrix-empty-art" viewBox="0 0 62 54" aria-hidde
   + '</svg>';
 
 let tasks = [];
+let tasksUnreadable = false;   // хранилище повреждено: правки заблокированы
 let showDone = false;          // выполненные видны только по явной просьбе
 let openQuadrant = null;       // id квадранта в полноэкранном виде, null — сетка
 let archiveOpen = false;       // тот же экран, но список архива
@@ -2668,6 +2675,10 @@ function persist(base) {
 // неоткатанный список врал бы человеку до первой перерисовки, которая молча
 // вернула бы старый.
 function commitTasks(next) {
+  if (tasksUnreadable) {
+    showErrorToast(UNREADABLE_TEXT);
+    return false;
+  }
   const previous = tasks;
   tasks = next;
   if (persist(previous)) {
@@ -3012,13 +3023,27 @@ function tryPatchGrid(screen, now) {
 export function renderMatrixView() {
   const host = document.getElementById('matrix-view');
   if (!host) return;
-  tasks = loadTasks();
+  const loaded = loadTasks();
+  tasksUnreadable = loaded === null;
+  tasks = loaded || [];
   const now = today();
 
   // Перерисовка снимает ТОЛЬКО экран. Листы живут в #matrix-view отдельным
   // слоем: на этом держится и «не теряет текст», и будущий вложенный
   // календарь, и возврат фокуса.
   const screen = document.getElementById('matrix-screen') || host;
+
+  if (tasksUnreadable) {
+    screen.textContent = '';
+    detailAdd = null;
+    const box = el('div', 'matrix-empty');
+    box.setAttribute('role', 'alert');
+    box.appendChild(el('p', 'matrix-empty-label', UNREADABLE_TEXT));
+    screen.appendChild(box);
+    gridSnapshot = null;
+    syncOverlayChrome();
+    return;
+  }
 
   if (!archiveOpen && !openQuadrant && gridSnapshot && tryPatchGrid(screen, now)) {
     syncOverlayChrome();

@@ -1042,3 +1042,63 @@ test('storage-событие ключа youplanner.matrix.tasks обновляе
   assert.ok(String(dom.screen.textContent).indexOf('Пришла из вкладки A') !== -1,
     'вторая вкладка не обновила экран');
 });
+
+test('битый JSON: состояние нечитаемости вместо пустой сетки', () => {
+  const app = loadApp();
+  const dom = installMatrixDom(app);
+  app.sandbox.localStorage.setItem(KEY, '{битый json');
+
+  app.context.renderMatrixView();
+
+  assert.equal(findByClass(dom.screen, 'matrix-grid').length, 0,
+    'битый JSON показан как обычная пустая сетка');
+  const empty = oneByClass(dom.screen, 'matrix-empty');
+  assert.equal(empty.getAttribute('role'), 'alert',
+    'состояние нечитаемости не объявлено role=alert');
+  const text = String(empty.textContent);
+  assert.ok(text.indexOf('Список задач не читается') !== -1, 'нет заголовка нечитаемости');
+  assert.ok(text.indexOf('данные в хранилище повреждены') !== -1, 'нет причины');
+  assert.ok(text.indexOf('Правки заблокированы, чтобы не стереть их') !== -1, 'нет предупреждения');
+  assert.ok(text.indexOf('Восстановить можно импортом копии в Настройках') !== -1,
+    'нет подсказки про импорт копии');
+  assert.equal(app.sandbox.localStorage.getItem(KEY), '{битый json', 'рендер затёр битый JSON');
+
+  const added = app.context.addTask('q1', { title: 'Не должна записаться' });
+  assert.equal(added, null, 'правка прошла при нечитаемом хранилище');
+  assert.equal(app.sandbox.localStorage.getItem(KEY), '{битый json',
+    'попытка правки затёрла битый JSON');
+  assert.equal(app.sandbox.localStorage.getItem('youplanner.planner.v1'), null,
+    'попытка правки создала envelope поверх битого JSON');
+  assert.equal(dom.toast.hidden, false, 'отказ правки не показан тостом');
+  assert.match(String(dom.toast.textContent), /не читается|поврежден|заблокирован/);
+});
+
+test('после data:replaced (импорт копии) экран снова рабочий', () => {
+  const app = loadApp();
+  const dom = installMatrixDom(app);
+  app.sandbox.localStorage.setItem(KEY, '{битый json');
+  app.context.renderMatrixView();
+  assert.equal(findByClass(dom.screen, 'matrix-empty').length, 1,
+    'исходное состояние нечитаемости не показано');
+  app.run("currentView = 'matrix'");
+
+  // Импорт копии заменил ключ на валидный список и эмитировал data:replaced
+  app.sandbox.localStorage.setItem(KEY, JSON.stringify([
+    task(app.context, { id: 'restored', title: 'Восстановленная' }),
+  ]));
+  app.run("bus.emit('data:replaced')");
+
+  const alerts = findByClass(dom.screen, 'matrix-empty')
+    .filter(node => node.getAttribute('role') === 'alert');
+  assert.equal(alerts.length, 0, 'состояние нечитаемости не снято после импорта');
+  assert.equal(String(dom.screen.textContent).indexOf('не читается'), -1,
+    'текст нечитаемости остался на экране после импорта');
+  assert.ok(findByClass(dom.screen, 'matrix-grid').length >= 1,
+    'сетка не вернулась после импорта');
+  assert.deepEqual(plain(app.context.matrixDebugState().tasks.map(t => t.id)), ['restored']);
+  const created = app.context.addTask('q1', { title: 'Новая после импорта' });
+  assert.ok(created, 'после импорта экран не принимает правки');
+  const ids = Array.from(app.context.loadTasks().map(t => t.id));
+  assert.ok(ids.indexOf('restored') !== -1 && ids.indexOf(created.id) !== -1,
+    'список после правки потерял восстановленную задачу');
+});
