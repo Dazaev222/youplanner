@@ -743,15 +743,19 @@ export function syncMainViewFromData() {
     if (snap.cells[key] !== old.cells[key]) cellKeys.push(key);
   }
 
-  // Дифф кругов: у привычек с тем же id, но сдвинувшимся процентом
+  // Дифф кругов: у привычек с тем же id, но сдвинувшимся процентом.
+  // В режиме «День» кругов нет (снимок их не собирает) — и трогать нечего:
+  // иначе каждая сверка пытается патчить таблицу недели, которой на экране нет
   const circleHabits = [];
-  const habits = visibleHabits();
-  for (let h = 0; h < habits.length; h++) {
-    const habit = habits[h];
-    const was = old.circles[habit.id];
-    const now = snap.circles[habit.id];
-    if (!was || !now || was[0] !== now[0] || was[1] !== now[1]) {
-      circleHabits.push(habit);
+  if (snap.kind !== 'day') {
+    const habits = visibleHabits();
+    for (let h = 0; h < habits.length; h++) {
+      const habit = habits[h];
+      const was = old.circles[habit.id];
+      const now = snap.circles[habit.id];
+      if (!was || !now || was[0] !== now[0] || was[1] !== now[1]) {
+        circleHabits.push(habit);
+      }
     }
   }
 
