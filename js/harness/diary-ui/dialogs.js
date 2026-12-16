@@ -14,11 +14,12 @@ export function showInitialization(ctx) {
   const d=dialog('Дневник привычек','Укажите, сколько времени уже длится воздержание',true);
   const duration=field('Время воздержания, часы:минуты','','text');duration.input.placeholder='02:30';duration.input.inputMode='text'; duration.input.setAttribute('aria-describedby',d.error.id);
   const submit=button('Начать',()=>{} ,true);submit.type='submit';
-  d.form.append(duration.wrap,d.error,submit);
+  const closeButton=button('Закрыть',()=>d.close());closeButton.hidden=true;
+  d.form.append(duration.wrap,d.error,closeButton,submit);
   d.form.addEventListener('submit',e=>{e.preventDefault(); action(submit,d.error,async()=>{
     const value=normalizeDuration(duration.input.value);if(value===null)throw new Error('Введите HH:MM. Минуты — от 00 до 59');
     unwrap(await ctx.service.initializeDiary({duration:value,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone}));d.close();await ctx.refresh();
-  });});duration.input.focus();return d;
+  }).then(ok=>{if(!ok){closeButton.hidden=false;delete d.node.dataset.locked;}});});duration.input.focus();return d;
 }
 export function showRelapse(ctx) {
   const d=dialog('Рецидив','Укажите триггер или причину');

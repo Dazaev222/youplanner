@@ -19,11 +19,12 @@ export function dialog(title, description, required=false) {
   const form=el('form'), error=el('p','','diary-error');error.id='diary-dialog-error'; error.setAttribute('role','alert');form.append(heading,note); node.append(form);document.body.append(node);
   const origin=document.activeElement;
   const close=()=>{node.close();node.remove(); origin?.focus();};
-  node.addEventListener('cancel',e=>{e.preventDefault();if(!required&&!node.dataset.busy)close();});
+  if(required)node.dataset.locked='1';
+  node.addEventListener('cancel',e=>{e.preventDefault();if(!node.dataset.locked&&!node.dataset.busy)close();});
   node.showModal(); return {node,form,error,close};
 }
 export async function action(b, error, fn) {
-  if(b.disabled)return; b.disabled=true;error.textContent='';
-  try { await fn(); } catch(e) {error.textContent=message(e);} finally {b.disabled=false;}
+  if(b.disabled)return false; b.disabled=true;error.textContent='';
+  try { await fn(); return true; } catch(e) {error.textContent=message(e); return false;} finally {b.disabled=false;}
 }
 export function unwrap(result) { if(!result?.ok)throw result?.error || new Error('Нет ответа сервиса');return result.value; }
