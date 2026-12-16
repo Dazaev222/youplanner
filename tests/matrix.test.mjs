@@ -147,14 +147,21 @@ test('заголовок длиннее потолка обрезается, а 
   assert.equal(long.title.length, 200);
 });
 
-test('хранение: roundtrip, дубликаты id и битый JSON', (t) => {
+test('loadTasks: ключа нет → [], битый JSON → null, не-массивный JSON → null', (t) => {
   const app = loadApp();
   const ctx = app.context;
   assert.deepEqual(plain(ctx.loadTasks()), [], 'без ключа — пустой список');
 
   app.sandbox.localStorage.setItem(KEY, '{это не json');
-  assert.deepEqual(plain(ctx.loadTasks()), [], 'битая строка не должна ронять раздел');
+  assert.equal(ctx.loadTasks(), null, 'битая строка — не пустой список');
 
+  app.sandbox.localStorage.setItem(KEY, JSON.stringify({ tasks: [] }));
+  assert.equal(ctx.loadTasks(), null, 'не-массивный JSON — не пустой список');
+});
+
+test('хранение: roundtrip и дубликаты id', (t) => {
+  const app = loadApp();
+  const ctx = app.context;
   app.sandbox.localStorage.setItem(KEY, JSON.stringify([
     task(ctx, { id: 'a' }), task(ctx, { id: 'a' }), task(ctx, { id: 'b' }), null, 7,
   ]));

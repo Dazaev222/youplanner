@@ -221,10 +221,11 @@ export function loadTasks() {
   try {
     parsed = JSON.parse(localStorage.getItem(MATRIX_STORAGE_KEY) || '[]');
   } catch (e) {
-    // Битая строка не должна ронять экран: раздел начинается с чистого листа
-    return [];
+    // Битая строка — не «пустой список»: экран обязан отличать повреждение
+    // хранилища от отсутствия задач, иначе первая же правка сотрёт его.
+    return null;
   }
-  if (!Array.isArray(parsed)) return [];
+  if (!Array.isArray(parsed)) return null;
   const out = [];
   const seen = Object.create(null);
   for (let i = 0; i < parsed.length; i++) {
@@ -321,7 +322,8 @@ export function materializePlannerTasks(snapshot) {
 // сохраняются, версии стартуют с 1, таблица соответствия для записей без id
 // переживает повтор (детерминированный id без часов).
 function plannerBuildEnvelopeFromLegacy() {
-  const legacyTasks = loadTasks();
+  // Из нечитаемого legacy мигрировать нечего: пустой baseline, а не выдуманные записи.
+  const legacyTasks = loadTasks() || [];
   const entries = [];
   for (let i = 0; i < legacyTasks.length; i++) {
     entries.push({ id: legacyTasks[i].id, fields: plannerProjectTaskFields(legacyTasks[i]) });
