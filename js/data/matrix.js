@@ -358,7 +358,12 @@ export function plannerLoadOrBuildEnvelope() {
   return loadPlannerEnvelope() || plannerBuildEnvelopeFromLegacy();
 }
 
-function plannerDiffOps(env, list) {
+// Список — снимок экрана, а не полная истина: put-ы идут по list всегда, а
+// delete — только для id, которые были в базе экрана (baseIds) и исчезли из
+// списка. baseIds === null (базы нет) значит «ничего не удалять»: иначе
+// устаревший экран или частичный список стирает чужие записи на всех
+// устройствах.
+function plannerDiffOps(env, list, baseIds) {
   const byId = Object.create(null);
   for (let i = 0; i < list.length; i++) {
     const task = sanitizeTask(list[i]);
@@ -392,6 +397,7 @@ function plannerDiffOps(env, list) {
   for (let i = 0; i < entryIds.length; i++) {
     const id = entryIds[i];
     if (byId[id] || Object.prototype.hasOwnProperty.call(tombstones, id)) continue;
+    if (!baseIds || !baseIds.has(id)) continue;
     ops.push({
       opId: plannerNextOpId(env),
       type: 'delete',
@@ -404,8 +410,14 @@ function plannerDiffOps(env, list) {
   return ops;
 }
 
-export function saveTasks(tasks) {
+export function saveTasks(tasks, options) {
   const list = Array.isArray(tasks) ? tasks.filter(Boolean) : [];
+  // base — список, который экран видел до правки: только его пропавшие id
+  // получают delete. Без base (или с не-массивом) удаления нет.
+  const base = options && Array.isArray(options.base) ? options.base : null;
+  const baseIds = base
+    ? new Set(base.map(t => (typeof t === 'string' ? t : t && t.id)).filter(Boolean))
+    : null;
   let rawBefore = null;
   try {
     rawBefore = localStorage.getItem(STORAGE_KEYS.plannerEnvelope);
@@ -413,7 +425,7 @@ export function saveTasks(tasks) {
     rawBefore = null;
   }
   const env = plannerLoadOrBuildEnvelope();
-  const ops = plannerDiffOps(env, list);
+  const ops = plannerDiffOps(env, list, baseIds);
 
   // Операции применяются к снимку в памяти и только потом уезжают в
   // envelope: отказ хранилища не оставляет ни частичного снимка, ни

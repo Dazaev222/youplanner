@@ -2655,9 +2655,10 @@ export function moveOptions(task, now) {
 }
 
 // Результат записи наружу: отказ хранилища иначе превращается в «Добавлено»
-// поверх незаписанных данных.
-function persist() {
-  return saveTasks(tasks);
+// поверх незаписанных данных. base — список, который экран видел до правки:
+// saveTasks удаляет только его пропавшие id, а не всё, чего нет в новом.
+function persist(base) {
+  return saveTasks(tasks, { base: base });
 }
 
 // Единственное место, где правка матрицы встречается с хранилищем: новый
@@ -2669,7 +2670,7 @@ function persist() {
 function commitTasks(next) {
   const previous = tasks;
   tasks = next;
-  if (persist()) {
+  if (persist(previous)) {
     renderMatrixView();
     // Отдельное событие матрицы (ТЗ Б5.2): оно нужно планировщику напоминаний.
     // В облако правка уезжает не отсюда — за это отвечает persist() →

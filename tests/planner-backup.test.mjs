@@ -115,7 +115,7 @@ test('buildBackup включает plannerV1 с tombstones и НЕ включа�
   const app = loadApp();
   app.sandbox.localStorage.setItem('youplanner.fb.owner', JSON.stringify({ email: 'o@e', uid: 'uid-A' }));
   assert.equal(app.context.saveTasks([mkTask('t1'), mkTask('t2')]), true);
-  app.context.saveTasks([mkTask('t2')]); // purge t1 → tombstone
+  app.context.saveTasks([mkTask('t2')], { base: [mkTask('t1'), mkTask('t2')] }); // purge t1 → tombstone
   const envBefore = readEnvelope(app);
   assert.ok(envBefore.outbox.length >= 3, 'ожидание: в outbox есть неподтверждённые операции');
 
@@ -136,14 +136,14 @@ test('backup round-trip: export → parse → apply на втором устро
   const source = loadApp();
   source.sandbox.localStorage.setItem('youplanner.habits', JSON.stringify([{ id: 'h1', name: 'Фаджр', type: 'boolean' }]));
   source.context.saveTasks([mkTask('t1'), mkTask('t2')]);
-  source.context.saveTasks([mkTask('t2')]);
+  source.context.saveTasks([mkTask('t2')], { base: [mkTask('t1'), mkTask('t2')] });
   const text = JSON.stringify(source.context.buildBackup());
 
   const target = loadApp();
   target.sandbox.localStorage.setItem('youplanner.habits', JSON.stringify([{ id: 'h1', name: 'Фаджр', type: 'boolean' }]));
   // чужое локальное состояние: своя запись + свой удалённый id
   target.context.saveTasks([mkTask('t3'), mkTask('gone')]);
-  target.context.saveTasks([mkTask('t3')]);
+  target.context.saveTasks([mkTask('t3')], { base: [mkTask('t3'), mkTask('gone')] });
 
   const data = target.context.parseBackup(text);
   assert.ok(data, 'round-trip копия отвергнута');
@@ -182,7 +182,7 @@ test('старый backup НЕ воскрешает удалённые id: ко�
   app.context.saveTasks([mkTask('t1')]);
   // копия «до удаления»: в envelope ещё жив t1, tombstone появится позже
   const oldText = JSON.stringify(app.context.buildBackup());
-  app.context.saveTasks([]); // purge t1 → delete-wins
+  app.context.saveTasks([], { base: [mkTask('t1')] }); // purge t1 → delete-wins
   assert.ok(readEnvelope(app).snapshot.tombstones.t1);
 
   const data = app.context.parseBackup(oldText);
@@ -203,7 +203,7 @@ test('offline: удаление → импорт pre-удаленной копи
   app.context.saveTasks([mkTask('t1'), mkTask('keep')]);
   const oldText = JSON.stringify(app.context.buildBackup());
 
-  app.context.saveTasks([mkTask('keep')]); // offline purge t1 → tombstone
+  app.context.saveTasks([mkTask('keep')], { base: [mkTask('t1'), mkTask('keep')] }); // offline purge t1 → tombstone
   const data = app.context.parseBackup(oldText);
   assert.equal(app.context.applyBackup(data), true); // импорт «до удаления», всё ещё offline
   const envLocal = readEnvelope(app);

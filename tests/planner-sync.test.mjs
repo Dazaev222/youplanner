@@ -447,7 +447,7 @@ test('saveTasks: правка одного поля двигает версию 
 test('saveTasks: purge записи пишет delete-tombstone; повторный put того же id не воскрешает запись', () => {
   const app = loadApp();
   app.context.saveTasks([mkTask('t1'), mkTask('t2')]);
-  app.context.saveTasks([mkTask('t2')]);
+  app.context.saveTasks([mkTask('t2')], { base: [mkTask('t1'), mkTask('t2')] });
 
   const env = readEnvelope(app);
   assert.equal(env.snapshot.entries.t1, undefined, 'удалённая запись осталась живой');
