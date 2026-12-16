@@ -963,3 +963,82 @@ test('А5 getDraftSchedule/applyDraftSchedule обмениваются КОПИ�
   assert.equal(app.context.isTaskComposerOpen(), true, 'применение расписания лист не закрывает');
   assert.equal(app.context.applyDraftSchedule(null), false);
 });
+
+/* ========================================================================= */
+/* Пакет A: синк, гвард сигнатуры и чужие вкладки                            */
+/* ========================================================================= */
+
+test('sync:applied перечитывает список Матрицы', () => {
+  const app = loadApp();
+  const dom = installMatrixDom(app);
+  seeded(app, [task(app.context, { id: 't1', title: 'Была' })]);
+  app.run("currentView = 'matrix'");
+
+  app.sandbox.localStorage.setItem(KEY, JSON.stringify([
+    task(app.context, { id: 't1', title: 'Пришла из синка' }),
+  ]));
+  app.run("bus.emit('sync:applied')");
+
+  assert.equal(app.context.matrixDebugState().tasks[0].title, 'Пришла из синка',
+    'sync:applied не перечитал список задач');
+  assert.ok(String(dom.screen.textContent).indexOf('Пришла из синка') !== -1,
+    'экран Матрицы не показал обновлённый список');
+});
+
+test('signature-гвард: синк без изменений не пересобирает строки', () => {
+  const app = loadApp();
+  const dom = installMatrixDom(app);
+  seeded(app, [task(app.context, { id: 't1', title: 'Стабильная' })]);
+  app.run(`
+    currentView = 'matrix';
+    globalThis.__matrixRenderCalls = 0;
+    const __origMatrixRender = renderMatrixView;
+    renderMatrixView = function () {
+      globalThis.__matrixRenderCalls++;
+      return __origMatrixRender.apply(this, arguments);
+    };
+  `);
+
+  // Первая сверка снимает сигнатуру (экран до неё рисовали напрямую)
+  app.run("bus.emit('sync:applied')");
+  assert.equal(app.run('globalThis.__matrixRenderCalls'), 1,
+    'первая сверка должна отрисовать экран Матрицы');
+
+  const rowBefore = findByClass(dom.screen, 'matrix-task')[0];
+  assert.ok(rowBefore, 'строка задачи не отрисована');
+
+  app.run("bus.emit('sync:applied')");
+  assert.equal(app.run('globalThis.__matrixRenderCalls'), 1,
+    'синк без изменений пересобрал экран Матрицы');
+  const rowAfter = findByClass(dom.screen, 'matrix-task')[0];
+  assert.ok(rowAfter === rowBefore, 'строка задачи пересоздана на пустой сверке');
+});
+
+test('storage-событие ключа youplanner.matrix.tasks обновляет вторую вкладку', () => {
+  const app = loadApp();
+  const dom = installMatrixDom(app);
+  app.sandbox.setInterval = () => 0;
+  app.sandbox.setTimeout = () => 0;
+  app.sandbox.requestAnimationFrame = () => 0;
+  const handlers = {};
+  app.sandbox.window.addEventListener = (type, fn) => {
+    (handlers[type] = handlers[type] || []).push(fn);
+  };
+
+  seeded(app, [task(app.context, { id: 't1', title: 'Была в B' })]);
+  app.context.init();
+  assert.ok(Array.isArray(handlers.storage) && handlers.storage.length > 0,
+    'storage-слушатель не зарегистрирован при init');
+  app.run("currentView = 'matrix'; noteViewRendered('matrix');");
+
+  // Вкладка A записала свой список в общее хранилище
+  app.sandbox.localStorage.setItem(KEY, JSON.stringify([
+    task(app.context, { id: 't1', title: 'Пришла из вкладки A' }),
+  ]));
+  handlers.storage.forEach(fn => fn({ key: KEY, newValue: '{}' }));
+
+  assert.equal(app.context.matrixDebugState().tasks[0].title, 'Пришла из вкладки A',
+    'storage-событие матрицы не перечитало список');
+  assert.ok(String(dom.screen.textContent).indexOf('Пришла из вкладки A') !== -1,
+    'вторая вкладка не обновила экран');
+});

@@ -38,7 +38,7 @@ import { flushPendingSleepSave, onSleepFieldChange, renderSleepView } from './ui
 import { handleMatrixEscape, handleMatrixNavigation, renderMatrixView } from './ui/matrix-view.js';
 import { createNoticeCenter } from './ui/matrix-notices.js';
 import { createReminderController } from './core/matrix-reminders.js';
-import { loadTasks } from './data/matrix.js';
+import { loadTasks, MATRIX_STORAGE_KEY } from './data/matrix.js';
 import { APP_BUILD, APP_VERSION, appState, isMainDayView, isMobileView, ui } from './ui/state.js';
 import { closeStatsMenu, isStatsMenuOpen, isStatsView, openStatsMenu, renderStatsCategory, renderStatsFastView, renderStatsHabitView, renderStatsHabitsView, renderStatsQazaView, renderStatsSleepView, renderStatsView, setStatsHabitId } from './ui/stats-view.js';
 /* YouPlanner — точка сборки интерфейса (app.js).
@@ -205,7 +205,8 @@ export function init() {
     const recordsChanged = key === null || key === STORAGE_KEYS.records;
     const qazaChanged = key === null || key === QAZA_STORAGE_KEY ||
       key === QAZA_LOG_KEY;
-    if (!recordsChanged && !qazaChanged) return;
+    const matrixChanged = key === null || key === MATRIX_STORAGE_KEY;
+    if (!recordsChanged && !qazaChanged && !matrixChanged) return;
     if (recordsChanged) invalidateRecordsCache();
     // Чужая запись qaza-разделов обязана попасть в память: иначе следующий
     // локальный saveQaza перезатрёт её LWW-конвертом со свежим временем.
@@ -694,6 +695,7 @@ const VIEW_SIGNATURES = {
   prayer: null,
   fast: null,
   schedule: null,
+  matrix: null,
 };
 
 // Экран каза зависит от очереди: курсор (список «сейчас»), остатки (сумма,
@@ -725,12 +727,21 @@ function scheduleViewSignature() {
   return JSON.stringify([loadSchedule(), ui.scheduleType]);
 }
 
+// Экран Матрицы зависит от всего списка задач: правка из plannerV1 или
+// соседней вкладки меняет строки, квадранты и архив. Нечитаемое хранилище
+// (null) сигнатуры не имеет — гвард пропускает к полному рендеру.
+function matrixViewSignature() {
+  const list = loadTasks();
+  return list === null ? null : JSON.stringify(list);
+}
+
 function viewSignature(view) {
   switch (view) {
     case 'qaza': return qazaViewSignature();
     case 'prayer': return prayerViewSignature();
     case 'fast': return fastViewSignature();
     case 'schedule': return scheduleViewSignature();
+    case 'matrix': return matrixViewSignature();
   }
   return null;
 }
@@ -764,6 +775,7 @@ function renderAfterRemoteData() {
     case 'prayer': renderPrayerView(); return;
     case 'fast': renderFastView(); return;
     case 'schedule': renderScheduleView(); return;
+    case 'matrix': renderMatrixView(); return;
   }
 }
 
