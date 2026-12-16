@@ -168,7 +168,7 @@ test('хранение: roundtrip и дубликаты id', (t) => {
   const loaded = ctx.loadTasks();
   assert.deepEqual(plain(loaded.map(x => x.id)), ['a', 'b'], 'дубликат и мусор отсеяны');
 
-  assert.equal(ctx.saveTasks([task(ctx, { id: 'c' })]), true);
+  assert.equal(ctx.saveTasks([task(ctx, { id: 'c' })], { base: loaded }), true);
   const stored = JSON.parse(app.sandbox.localStorage.getItem(KEY));
   assert.equal(stored.length, 1);
   assert.equal(stored[0].id, 'c');

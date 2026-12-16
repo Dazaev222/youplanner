@@ -993,7 +993,7 @@ test('Б7.5 превью «Далее» в листе даты считает о
   const step2 = app.context.completeOccurrence([second], second.id, new Date());
   assert.equal(step2.status, 'recurring');
   assert.equal(step2.next.schedule.series.index, 3);
-  app.context.saveTasks([step2.next]);
+  app.context.saveTasks([step2.next], { base: [second] });
   app.context.renderMatrixView();
   findByClass(dom.screen, 'matrix-task-schedule')[0].fire('click');
   assert.equal(findByClass(dom.host, 'matrix-repeat-next').length, 0,

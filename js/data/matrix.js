@@ -426,6 +426,21 @@ export function saveTasks(tasks, options) {
   }
   const env = plannerLoadOrBuildEnvelope();
   const ops = plannerDiffOps(env, list, baseIds);
+  const stored = loadTasks();
+  if (stored === null) return false;
+
+  // Новый список экрана не стирает записи, которых он не видел: всё, что
+  // лежит в хранилище и не входит в list и не удалено по явной базе,
+  // дописывается в конец. Иначе правка на устаревшем экране прятала бы чужие
+  // задачи до следующей перезагрузки, а битый JSON был бы затёрт.
+  const byId = Object.create(null);
+  for (let i = 0; i < list.length; i++) {
+    const task = sanitizeTask(list[i]);
+    if (!task || byId[task.id]) continue;
+    byId[task.id] = task;
+  }
+  const preserved = stored.filter(t => !byId[t.id] && !(baseIds && baseIds.has(t.id)));
+  const finalList = list.concat(preserved);
 
   // Операции применяются к снимку в памяти и только потом уезжают в
   // envelope: отказ хранилища не оставляет ни частичного снимка, ни
@@ -445,7 +460,7 @@ export function saveTasks(tasks, options) {
   for (let i = 0; i < queued.length; i++) env.outbox.push(queued[i]);
 
   const needEnvelopeWrite = queued.length > 0 || rawBefore === null;
-  const listValue = JSON.stringify(list);
+  const listValue = JSON.stringify(finalList);
 
   // Сначала envelope (снимок+outbox+счётчики), потом публикация и список:
   // ошибка квоты на envelope не даёт ложного успеха (ТЗ §1.4.3)
