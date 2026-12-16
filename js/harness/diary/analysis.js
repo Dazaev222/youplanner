@@ -20,6 +20,7 @@ export const ANALYSIS_LIMITS = Object.freeze({
   maxTriggerMappings: 10000,
   maxReasonGroups: 1000,
   maxSummaryLength: 4000,
+  maxFinalSummaryLength: LIMITS.finalSummaryLength,
 });
 
 function isAnalysisObject(value) {
@@ -391,7 +392,7 @@ function aggregateProposals(proposals) {
     .sort((a, b) => a.label.localeCompare(b.label));
 
   const summary = summaries.join('\n\n');
-  if (summary.length > ANALYSIS_LIMITS.maxSummaryLength) {
+  if (summary.length > ANALYSIS_LIMITS.maxFinalSummaryLength) {
     return invalid('proposal.summary', 'Итоговый summary слишком длинный');
   }
 

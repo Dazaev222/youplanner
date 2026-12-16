@@ -9,6 +9,8 @@ export const SCHEMA_VERSION = 1;
 
 export const LIMITS = Object.freeze({
   reasonLength: 4000,
+  // Итоговый summary склеивает до 8 порций по 4000 символов через "\n\n".
+  finalSummaryLength: 8 * 4000 + 7 * 2,
   triggerNameLength: 200,
   exportBytes: 10 * 1024 * 1024,
   events: 100000,
@@ -551,8 +553,8 @@ export function validateProposalPayload(raw) {
       return invalid('proposal', 'Нужны reasonGroups [{label,eventIds}]');
     }
   }
-  if (typeof raw.summary !== 'string' || raw.summary.length > 4000) {
-    return invalid('proposal', 'summary — строка до 4000 символов');
+  if (typeof raw.summary !== 'string' || raw.summary.length > LIMITS.finalSummaryLength) {
+    return invalid('proposal', 'summary — строка до 32014 символов');
   }
   return null;
 }

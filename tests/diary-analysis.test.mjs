@@ -609,3 +609,37 @@ test('service: subscribe отдаёт проекцию и обновляется
   assert.equal((await service.confirmRelapse({ reason: 'Ещё' })).ok, true);
   assert.equal(seen.length, 2, 'после отписки обновлений нет');
 });
+
+test('requestAnalysis: 2 порции с суммарным summary > 4000 символов — черновик сохраняется', async () => {
+  const { service, store, clock, provider } = await makeAnalyzedDevice();
+  assert.equal((await service.initializeDiary({ duration: '10:00', timeZone: 'Europe/Moscow' })).ok, true);
+  const created = await service.createTrigger({ name: 'Стресс' });
+  assert.equal(created.ok, true);
+  const triggerId = created.value.trigger.triggerId;
+  clock.now = () => T0 + DAY;
+  assert.equal((await service.confirmRelapse({ reason: 'Стресс', triggerId })).ok, true);
+  clock.now = () => T0 + 2 * DAY;
+  assert.equal((await service.confirmRelapse({ reason: 'Стресс', triggerId })).ok, true);
+
+  provider.complete = async (request) => {
+    const payload = JSON.parse(request.messages[1].content.split('\n').slice(1).join('\n'));
+    return {
+      ok: true,
+      value: {
+        text: JSON.stringify(proposal({
+          triggerMappings: [{ triggerId, categoryId: 'category-stress' }],
+          reasonGroups: [{ label: 'Работа', eventIds: payload.coveredEventIds }],
+          summary: 'О'.repeat(3500),
+        })),
+      },
+    };
+  };
+
+  const requested = await service.requestAnalysis({ maxEventsPerChunk: 1, maxChunks: 2 });
+  assert.equal(requested.ok, true, JSON.stringify(requested));
+  assert.equal(requested.value.chunks, 2);
+  assert.equal(requested.value.draft.proposal.summary.length, 7002);
+  const drafts = await store.readAnalysisDrafts({ uid: UID, journalId: JOURNAL });
+  assert.equal(drafts.length, 1);
+  assert.equal(drafts[0].analysisId, requested.value.draft.analysisId);
+});
