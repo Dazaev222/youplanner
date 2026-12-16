@@ -366,6 +366,22 @@ export function createApprovalController({ elements, deps }) {
     }
   }
 
+  // Переход к следующему запросу после показа итога текущего (U5.6.2).
+  // При пустой очереди — закрытие диалога.
+  function showNextAfterOutcome() {
+    if (state.destroyed) return;
+    const next = state.queue.find((id) => id !== state.currentId);
+    if (next) {
+      state.currentId = next;
+      state.etag = null;
+      render();
+    } else {
+      el.dialog.close();
+      state.currentId = null;
+      render();
+    }
+  }
+
   /* --- Публичный контракт --------------------------------------------------------- */
 
   return {
@@ -518,25 +534,19 @@ export function createApprovalController({ elements, deps }) {
       } finally {
         if (state.destroyed) return;
         state.submitting = false;
-        if (outcome === 'ok') await recheckCurrent(false);
+        if (outcome === 'ok') {
+          await recheckCurrent(false);
+          // Итог текущего показан (recheckCurrent уже отрисовал его) —
+          // переходим к следующему pending, иначе он истечёт незамеченным.
+          if (!state.destroyed && !isPending(currentItem()) &&
+              state.queue.some((id) => id !== state.currentId)) {
+            showNextAfterOutcome();
+          }
+        }
       }
     },
 
-    // Переход к следующему запросу после показа итога текущего (U5.6.2).
-    // При пустой очереди — закрытие диалога.
-    showNextAfterOutcome() {
-      if (state.destroyed) return;
-      const next = state.queue.find((id) => id !== state.currentId);
-      if (next) {
-        state.currentId = next;
-        state.etag = null;
-        render();
-      } else {
-        el.dialog.close();
-        state.currentId = null;
-        render();
-      }
-    },
+    showNextAfterOutcome,
 
     // Свернуть без решения: только представление, никаких записей (U5.5.6,
     // U5.6.3). Отправленное решение продолжает сверку — цикл decide живёт
@@ -550,7 +560,8 @@ export function createApprovalController({ elements, deps }) {
     // Открыть из плашки очереди: вручную свернутый ID разрешено открыть снова.
     open() {
       if (state.destroyed || !modalSupported) return;
-      if (!state.currentId && state.queue.length) {
+      // Уже решённый текущий запрос не показываем вместо ожидающего.
+      if (state.queue.length && (!state.currentId || !isPending(currentItem()))) {
         state.currentId = state.queue[0];
         state.etag = null;
       }

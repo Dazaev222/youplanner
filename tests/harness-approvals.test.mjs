@@ -162,6 +162,50 @@ test('один dialog на все запросы — стопки окон не�
   assert.equal(h.ctrl.currentId(), 'apr-2', 'переход к следующему — явным действием');
 });
 
+test('два pending: после решения первого открывается второй и не истекает', async () => {
+  const h = makeController();
+  const first = approvalItem({ approvalId: 'apr-1', createdAt: 1000, expiresAt: 61000 });
+  const second = approvalItem({ approvalId: 'apr-2', createdAt: 2000, expiresAt: 121000 });
+  h.ctrl.applySnapshot([first, second]);
+  assert.equal(h.ctrl.currentId(), 'apr-1');
+  let decided = false;
+  h.adapter.setRead((id) => {
+    if (id === 'apr-1' && decided) {
+      return { ok: true, etag: 'etag-v2', data: approvalItem({
+        approvalId: 'apr-1', createdAt: 1000, expiresAt: 61000,
+        decision: 'approved', decidedAt: 5000,
+      }) };
+    }
+    return { ok: true, etag: 'etag-v1', data: id === 'apr-1' ? first : second };
+  });
+  h.adapter.setDecide(() => { decided = true; return { ok: true }; });
+  await h.ctrl.decide('approved');
+  assert.equal(h.ctrl.currentId(), 'apr-2', 'после итога открыт следующий pending');
+  assert.equal(h.ctrl.viewState(), 'pending');
+  assert.equal(h.elements.dialog.open, true);
+  assert.equal(h.elements.counter.textContent, 'Запрос 1 из 1 · осталось 2:00');
+  assert.ok(h.timers.pendingCount() > 0, 'таймер второго запроса активен');
+  h.setNow(61000);
+  h.timers.advance(1000);
+  assert.equal(h.ctrl.viewState(), 'pending', 'срок первого истёк — второй ещё ждёт');
+});
+
+test('плашка открывает актуальный pending, а не решённый текущий', () => {
+  const h = makeController();
+  const first = approvalItem({ approvalId: 'apr-1', createdAt: 1000 });
+  const second = approvalItem({ approvalId: 'apr-2', createdAt: 2000, expiresAt: 121000 });
+  h.ctrl.applySnapshot([first, second]);
+  h.ctrl.applySnapshot([
+    approvalItem({ approvalId: 'apr-1', createdAt: 1000, decision: 'approved', decidedAt: 5000 }),
+    second,
+  ]);
+  h.ctrl.collapse();
+  h.ctrl.open();
+  assert.equal(h.ctrl.currentId(), 'apr-2');
+  assert.equal(h.ctrl.viewState(), 'pending');
+  assert.equal(h.elements.dialog.open, true);
+});
+
 /* --- Двойной тап -------------------------------------------------------------- */
 
 test('двойной тап: decide уходит один раз (синхронный флаг до await)', async () => {
