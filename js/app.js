@@ -14,7 +14,7 @@ import { invalidateRecordsCache } from './data/records.js';
 import { loadSchedule, SCHEDULE_TYPES } from './data/schedule.js';
 import { STATS_PERIOD_BOXES, saveStatsPeriod } from './data/stats.js';
 import { STORAGE_KEYS } from './data/storage.js';
-import { SYNC_STATUS_MS, clearSyncPending, syncPending } from './sync/core.js';
+import { SYNC_STATUS_MS, loadSyncPending } from './sync/core.js';
 import { deniedStatus, flushPendingSync, markCloudReady, scheduleSync, settleHabitsAfterSync, syncFromCloud, syncToCloud } from './sync/sync.js';
 import {
   bindAssistantChatLongPress, closeAssistantDeletePopup, closeAssistantKeyModal,
@@ -272,12 +272,9 @@ export function init() {
       // старше года срезаются в своды до отправки — наверх уходит уже
       // обрезанная копия. Повторные проходы делает подписчик sync:applied.
       archiveHistories();
-      // Накопленную правку забирает отправка, и приоритет локального на этом
-      // исчерпан: оставленный флаг запирал бы применение серверных снимков
-      // до конца сеанса.
-      const pending = syncPending;
-      clearSyncPending();
-      if ((result && result.serverEmpty) || pending) syncToCloud();
+      // Pending сохраняется до подтверждённого PUT, включая сбой первой отправки.
+      const pending = loadSyncPending();
+      if ((result && result.serverEmpty) || Object.keys(pending).length > 0) syncToCloud();
 
       // Список привычек мог измениться только что — перерисовываем главную,
       // чтобы вместе с ним появилась или пропала пометка «не загружены»
