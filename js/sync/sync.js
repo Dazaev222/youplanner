@@ -18,8 +18,8 @@ import { safeSetItem } from '../core/storage.js';
 import { timeoutGuard } from '../core/dom.js';
 // Ядро sync-слоя: константы Firebase, флаги состояния и валидаторы снимка
 // (слито из data/sync.js, sync/state.js и sync/validators.js, этап Y2)
-import { BACKUP_LIMIT, BACKUP_MIN_INTERVAL_MS, FIREBASE_BACKUPS_URL, FIREBASE_PLANNER_URL, FIREBASE_URL, SYNC_DEBOUNCE_MS, SYNC_TS_KEY, clearSyncPending, hasData, saveNormalized, setSyncing, syncTs, syncing } from './core.js';
-import { normalizePlannerV1 } from './merge.js';
+import { BACKUP_LIMIT, BACKUP_MIN_INTERVAL_MS, FIREBASE_BACKUPS_URL, FIREBASE_PLANNER_URL, FIREBASE_URL, SYNC_DEBOUNCE_MS, SYNC_TS_KEY, clearSyncPending, hasData, hasSyncPending, saveNormalized, setSyncing, syncTs, syncing } from './core.js';
+import { normalizePlannerV1, sectionTsOf } from './merge.js';
 import { refreshAuthToken, getAuthToken, hasSessionRefreshToken } from '../data/firebase-auth.js';
 // Движки применения (АДР 2026-11-08): путь снимка и путь гонки вынесены
 // из этого файла; здесь — транспорт, гейты новизны и состояние обменов.
@@ -234,13 +234,9 @@ function adoptServerHabitsIfLocalEmpty(data) {
 export async function syncFromCloud() {
   try {
     // X-Firebase-ETag и на чтениях при сверке: метка позволяет следующему
-    // обмену идти условно, а не вслепую
-    const response = await fetchWithTimeout(FIREBASE_URL + '.json', {
-      headers: { 'X-Firebase-ETag': 'true' },
-    });
-    if (!response.ok) throw new Error('нет ответа');
-    lastCloudEtag = readResponseEtag(response);
-    const data = await response.json();
+    // обмену идти условно, а не вслепую. Чтение идёт через fetchCloudNode,
+    // чтобы модуль запомнил снимок для будущего PUT даже при throttle бэкапа.
+    const data = await fetchCloudNode();
 
     cloudReachable = true;
     if (!data || typeof data !== 'object') {
@@ -458,7 +454,7 @@ function noteCasExchangeOutcome(response, threw) {
 // PUT: если отправка не дошла, локальная копия и в реальности не новее
 // серверной, и завышенный таймстамп помешал бы принять следующий снимок.
 export async function syncToCloudNow() {
-  const ts = Date.now();
+  let finalTs = 0;
 
   // Сначала копия, потом запись: сбой копирования данные всё равно отправит.
   // Заодно оттуда берётся предыдущий узел — он нужен телу запроса. Копия
@@ -561,8 +557,22 @@ export async function syncToCloudNow() {
       unmergedCloudVersion = false;
       if (refetched) previous = refetched;
     }
+    // Метки нет, и причина не «сервер не отдаёт ETag»: чтение корня не
+    // удалось, снимок не виден. Безусловный PUT затёр бы чужую правку —
+    // обмен проваливается честно (catch ниже), дожим повторит его целиком.
+    if (!lastCloudEtag && !cloudEtagUnavailable) {
+      throw new Error('нет метки ETag: чтение корня не удалось, запись отложена');
+    }
     let response = null;
     for (let attempt = 0; attempt < PLANNER_CAS_ATTEMPTS; attempt++) {
+      // Пересчёт после каждого перечитывания: часы соседа могут немного опережать наши.
+      const localNow = Date.now();
+      const cloudTs = lastCloudSnapshot ? Number(lastCloudSnapshot.updatedAt) || 0 : 0;
+      const MARGIN = 60 * 60 * 1000;
+      finalTs = Math.max(finalTs, localNow);
+      if (cloudTs > 0 && cloudTs <= localNow + MARGIN) {
+        finalTs = Math.max(finalTs, cloudTs + 1);
+      }
       // X-Firebase-ETag у PUT: RTDB возвращает ETag в ответе только на
       // запросах с этим заголовком — он нужен для обновления lastCloudEtag
       // после успеха (ниже)
@@ -571,7 +581,7 @@ export async function syncToCloudNow() {
       response = await fetchWithTimeout(FIREBASE_URL + '.json', {
         method: 'PUT',
         headers: putHeaders,
-        body: syncBody(ts, previous),
+        body: syncBody(finalTs, lastCloudSnapshot),
       });
       if (response.status !== 412 || attempt === PLANNER_CAS_ATTEMPTS - 1) break;
       let refetch = null;
@@ -611,7 +621,7 @@ export async function syncToCloudNow() {
       // Метка времени — та же safe-запись, что и весь проект: сырой setItem
       // внутри этого try бросок квоты превращал бы успешный PUT в мнимый
       // сетевой сбой (catch ниже считает сетью любой бросок).
-      safeSetItem(SYNC_TS_KEY, String(ts));
+      safeSetItem(SYNC_TS_KEY, String(finalTs));
       // Очередь могла забрать таймер новой правки, пока старый PUT ещё в пути.
       // Такой ответ не подтверждает правку, которую отправит следующий обмен.
       if (!syncTimer && !syncQueued) clearSyncPending();
@@ -642,7 +652,20 @@ export async function syncToCloudNow() {
 // (та же дисциплина, что у FIREBASE_BACKUPS_URL). Корневой снимок, который
 // ещё несёт legacy-plannerV1, теряет его с этого PUT — не потеря: миграция
 // (migratePlannerFromRoot) уже скопировала снимок в выделенный узел.
+//
+// diaryV1 остаётся в этом же корне: его пишет дневниковый репозиторий, а
+// корневой PUT заменяет узел целиком. Поэтому ключ переносится из наиболее
+// свежего прочитанного снимка без доменного слияния; запись между GET и PUT
+// отклонит If-Match (412), после чего снимок перечитается и повторится.
 const PLANNER_CAS_ATTEMPTS = 5;
+
+// Верхнеуровневые ключи, которые syncBody формирует сам или намеренно не
+// отправляет (plannerV1 — отдельный узел, backups — прежнее расположение копий).
+const ROOT_OWNED_KEYS = {
+  habits: true, records: true, qaza: true, prayer: true, fast: true,
+  qazaLog: true, sleep: true, schedule: true, archive: true, tombstones: true,
+  sectionTs: true, updatedAt: true, plannerV1: true, backups: true,
+};
 
 function plannerPublishNode(env, uid) {
   if (!env) return null;
@@ -667,6 +690,13 @@ function publishSectionEnvelope(section, payload) {
   const ts = sectionWrittenTs(section);
   if (!ts) return payload;
   return { v: payload, ts: ts };
+}
+
+// Отправка нетронутого раздела не делает его новее чужой правки.
+function computeSectionTs(name, ts, cloudTs, localWriteTs) {
+  const hasLocalWrite = typeof localWriteTs === 'number' && localWriteTs > 0;
+  if (!hasLocalWrite) return cloudTs || 0;
+  return Math.max(ts, cloudTs || 0, localWriteTs);
 }
 
 function syncBody(ts, previous) {
@@ -705,25 +735,32 @@ function syncBody(ts, previous) {
       // объект уезжает как есть — раздел необязательный, получатель пустоту
       // просто пропустит.
       tombstones: loadTombstones(),
-      // Метки свежести по разделам для слияния (js/sync/merge.js): PUT пишет
-      // все разделы разом, поэтому все метки равны времени отправки. Раздел
-      // чужого снимка применяется, только если его метка строго новее нашей
-      // последней сверки; в снимках до введения меток роль играет updatedAt.
-      // Метка tombstones при слиянии не участвует (max(ts) безусловно), но
-      // стоит в общем ряду, чтобы карта разделов оставалась полной.
+      // Метки нетронутых разделов сохраняются: повторный PUT не омолаживает их.
       sectionTs: {
-        habits: ts,
-        records: ts,
-        qaza: ts,
-        prayer: ts,
-        fast: ts,
-        qazaLog: ts,
-        sleep: ts,
-        schedule: ts,
+        habits: computeSectionTs('habits', ts, sectionTsOf(previous, 'habits', previous && previous.updatedAt), hasSyncPending('habits') ? ts : 0),
+        records: computeSectionTs('records', ts, sectionTsOf(previous, 'records', previous && previous.updatedAt), hasSyncPending('records') ? ts : 0),
+        qaza: computeSectionTs('qaza', ts, sectionTsOf(previous, 'qaza', previous && previous.updatedAt), sectionWrittenTs('qaza')),
+        prayer: computeSectionTs('prayer', ts, sectionTsOf(previous, 'prayer', previous && previous.updatedAt), sectionWrittenTs('prayer')),
+        fast: computeSectionTs('fast', ts, sectionTsOf(previous, 'fast', previous && previous.updatedAt), sectionWrittenTs('fast')),
+        qazaLog: computeSectionTs('qazaLog', ts, sectionTsOf(previous, 'qazaLog', previous && previous.updatedAt), hasSyncPending('qazaLog') ? ts : 0),
+        sleep: computeSectionTs('sleep', ts, sectionTsOf(previous, 'sleep', previous && previous.updatedAt), hasSyncPending('sleep') ? ts : 0),
+        schedule: computeSectionTs('schedule', ts, sectionTsOf(previous, 'schedule', previous && previous.updatedAt), sectionWrittenTs('schedule')),
         tombstones: ts,
       },
       updatedAt: ts,
     };
+    if (previous && typeof previous === 'object') {
+      // Остальные верхнеуровневые ключи сервера (раздел более новой версии
+      // приложения, diaryV1) клиент не знает и не сливает: PUT заменяет узел
+      // целиком, поэтому они переносятся как есть. Свои разделы и устаревшие
+      // plannerV1/backups не переносятся.
+      const keys = Object.keys(previous);
+      for (let i = 0; i < keys.length; i++) {
+        const key = keys[i];
+        if (key === '__proto__' || ROOT_OWNED_KEYS[key] === true) continue;
+        body[key] = previous[key];
+      }
+    }
     return JSON.stringify(body);
   } finally {
     setSyncing(false);
@@ -925,6 +962,11 @@ async function migratePlannerFromRoot(rootSnapshot) {
 // замечает это отказом 412. Сервер без ETag (старый заглушечный транспорт,
 // тесты) — If-Match не шлётся, PUT остаётся безусловным, как раньше.
 let lastCloudEtag = null;
+// Последний реально прочитанный корневой снимок. Нужен отдельно от previous
+// в syncToCloudNow: при throttle бэкапов backupCloudSnapshot возвращает null,
+// но корневой PUT всё равно должен сохранить diaryV1. Пустой GET обнуляет
+// снимок, поэтому удалённый с сервера дневник не воскресает из старой копии.
+let lastCloudSnapshot = null;
 // Момент последней успешной копии в узел бэкапов (Г2), null — копии в этой
 // сессии ещё не было. Переменная модульная, не в хранилище: после загрузки
 // страницы свежая копия снимается сразу, а не ждёт конца интервала.
@@ -942,9 +984,22 @@ async function fetchCloudNode() {
   });
   if (!response.ok) throw new Error('нет ответа');
   lastCloudEtag = readResponseEtag(response);
+  noteCloudEtagSupport(lastCloudEtag);
   const previous = await response.json();
-  if (!previous || typeof previous !== 'object') return null;
-  return previous;
+  lastCloudSnapshot = previous && typeof previous === 'object' ? previous : null;
+  return lastCloudSnapshot;
+}
+// Сервер ответил на чтение, но ETag не отдал (прокси срезает заголовок,
+// заглушечный транспорт): условная запись невозможна. Отличие от «чтение не
+// удалось»: там снимка не видели вовсе, и PUT ушёл бы вслепую.
+let cloudEtagUnavailable = false;
+let cloudEtagWarned = false;
+function noteCloudEtagSupport(etag) {
+  cloudEtagUnavailable = etag === null;
+  if (cloudEtagUnavailable && !cloudEtagWarned) {
+    cloudEtagWarned = true;
+    console.warn('YouPlanner: сервер не вернул ETag, защита корневого PUT от гонок (If-Match) недоступна');
+  }
 }
 // Кладёт в отдельный узел бэкапов копию того, что сейчас лежит на сервере:
 // запись затирает чужой снимок, и без копии его не вернуть. Копии лежат

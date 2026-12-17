@@ -391,8 +391,8 @@ test('syncToCloudNow: снимок сервера новее — PUT уезжа�
   const body = JSON.parse(put.body);
   assert.deepEqual(Object.keys(body.records).sort(), ['2026-10-20', '2026-10-25'],
     'PUT должен нести объединение записей, а не перезапись');
-  assert.ok(body.sectionTs && body.sectionTs.records === body.updatedAt,
-    'PUT без меток свежести разделов');
+  assert.equal(body.sectionTs.records, previous.sectionTs.records,
+    'нетронутые записи должны сохранить облачную метку раздела');
   assert.deepEqual(body.archive, previous.archive,
     'слитый архив (локального не было) должен уехать в PUT');
   // Слияние применено локально: чужой день уже в хранилище
