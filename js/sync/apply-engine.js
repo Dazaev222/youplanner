@@ -5,7 +5,7 @@
 // потребителей — и applyCloudData, и будущие приёмы снимков.
 import { bus } from '../core/bus.js';
 import { rollbackStagedKeys } from '../core/storage.js';
-import { SYNC_TS_KEY, hasData, setSyncing, syncPending } from './core.js';
+import { SYNC_TS_KEY, hasData, loadSyncPending, setSyncing } from './core.js';
 import { SECTION_WRITE_TS_KEY, STORAGE_KEYS, loadSectionWriteTs, sectionWriteTsJson } from '../data/storage.js';
 import { MATRIX_STORAGE_KEY, materializePlannerTasks, plannerLoadOrBuildEnvelope, plannerOwnerUid } from '../data/matrix.js';
 import { plannerObserveVersions } from '../data/storage.js';
@@ -144,6 +144,7 @@ export function applyCloudData(data, ts) {
       schedule: loadSchedule(),
       tombstones: loadTombstones(),
     };
+    const pendingSections = loadSyncPending();
     const sectionWrites = loadSectionWriteTs();
     const writeTsUpdates = {};
     const stage = [];
@@ -157,7 +158,7 @@ export function applyCloudData(data, ts) {
         envelopeTs = unwrapped.ts;
       }
       if (!row.validate(value)) continue;
-      if (row.skipWhenPending && syncPending) continue;
+      if (pendingSections[row.name]) continue;
       // Нормализация ДО гейтов пустоты: у tombstones валидатор возвращает
       // уже очищенный объект, и прежний гейт шёл по очищенному значению
       // (гейт в applyCloudData). Для fast/qazaLog/sleep порядок не меняет ничего:

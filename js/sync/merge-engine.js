@@ -26,7 +26,7 @@ import {
   SECTION_WRITE_TS_KEY, STORAGE_KEYS, loadSectionWriteTs, sectionWriteTsJson,
 } from '../data/storage.js';
 import { MATRIX_STORAGE_KEY } from '../data/matrix.js';
-import { syncPending, syncTs } from './core.js';
+import { loadSyncPending, syncTs } from './core.js';
 import { mergeCloudIntoLocal, unwrapSection } from './merge.js';
 import { CLOUD_SECTIONS } from './sections.js';
 import { planPlannerApply, writeStaged } from './apply-engine.js';
@@ -66,7 +66,7 @@ export function applyMergedFromCloud(previous, opts) {
   // (P1-3), а победившая метка переносится в карту тем же stage ниже
   const sectionWrites = loadSectionWriteTs();
   const merged = mergeCloudIntoLocal(local, previous, {
-    pending: syncPending,
+    pendingSections: loadSyncPending(),
     localTs: syncTs(),
     sectionWrites: sectionWrites,
     assumeNewer: opts !== null && opts !== undefined && opts.assumeNewer === true,

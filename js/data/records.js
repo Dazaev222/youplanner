@@ -1,4 +1,5 @@
 import { bus } from '../core/bus.js';
+import { markSyncPending, normalizing } from '../sync/core.js';
 import { addDays, toISODate } from '../core/dates.js';
 import { safeSetItem } from '../core/storage.js';
 import { STORAGE_KEYS } from './storage.js';
@@ -95,6 +96,7 @@ export function loadRecords() {
 export function saveRecords(records) {
   const ok = safeSetItem(STORAGE_KEYS.records, JSON.stringify(records));
   if (ok) {
+    if (!normalizing) markSyncPending('records');
     recordsCache = records;
     // Write-through закрепил новое состояние в кэше и на диске: версия
     // данных записей сменилась, кэш прогресса должен пересчитаться

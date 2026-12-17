@@ -874,7 +874,7 @@ function mergeArchive(localArchive, cloudArchive) {
 // форма слияния — switch по row.raceMerge.
 export function mergeCloudIntoLocal(local, cloud, opts) {
   const options = opts || {};
-  const pending = !!options.pending;
+  const pendingSections = options.pendingSections || {};
   const localTs = Number(options.localTs) || 0;
   if (!cloud || typeof cloud !== 'object' || Array.isArray(cloud)) return null;
   const cloudTs = Number(cloud.updatedAt) || 0;
@@ -953,7 +953,7 @@ export function mergeCloudIntoLocal(local, cloud, opts) {
         // одного решения.
         const value = cloud[row.name];
         if (row.validate(value) && hasData(value)) {
-          merged[row.name] = mergeHabitsById(local.habits, value, !pending, {
+          merged[row.name] = mergeHabitsById(local.habits, value, !pendingSections.habits, {
             tombstones: tombstonesForMerge,
             sectionTs: sectionTsOf(cloud, row.name, cloudTs),
           });
@@ -965,7 +965,7 @@ export function mergeCloudIntoLocal(local, cloud, opts) {
         // привычки не привозятся со старого снимка (см. mergeRecordsByDay)
         const value = cloud[row.name];
         if (row.validate(value) && hasData(value)) {
-          merged[row.name] = mergeRecordsByDay(local.records, value, !pending, {
+          merged[row.name] = mergeRecordsByDay(local.records, value, !pendingSections.records, {
             tombstones: tombstonesForMerge,
           });
         }
@@ -986,7 +986,7 @@ export function mergeCloudIntoLocal(local, cloud, opts) {
         // 305/306/306/305/305 вместо серверных чисел).
         if (!row.envelope) break;
         const incoming = unwrapSection(cloud[row.name]);
-        if (pending && (Number(writes[row.name]) || 0) > 0) break;
+        if (pendingSections[row.name] && (Number(writes[row.name]) || 0) > 0) break;
         // emptyWins 'always' (schedule): гейта hasData исторически нет —
         // пустой календарь тоже состояние, которое должно приехать.
         if (row.validate(incoming.v) && (row.emptyWins === 'always' || hasData(incoming.v)) &&
@@ -1001,7 +1001,7 @@ export function mergeCloudIntoLocal(local, cloud, opts) {
         // дыр» по истории (cloudWins=false, без отступления истории).
         const value = cloud[row.name];
         if (!row.validate(value) || !hasData(value)) break;
-        merged.sleep = pending
+        merged.sleep = pendingSections.sleep
           ? mergeSleepEntry(local.sleep, value, false, false)
           : mergeSleepEntry(local.sleep, value, cloudWins(row.name), true);
         break;
@@ -1014,7 +1014,7 @@ export function mergeCloudIntoLocal(local, cloud, opts) {
         // (чистое устройство), серверный обязан приехать — иначе отмена
         // записи на новом устройстве недоступна, а PUT затрёт серверный
         // журнал пустотой.
-        if (pending && row.skipWhenPending && hasData(local[row.name])) break;
+        if (pendingSections[row.name] && row.skipWhenPending && hasData(local[row.name])) break;
         const value = cloud[row.name];
         if (!row.validate(value) || !hasData(value)) break;
         merged.qazaLog = local.qazaLog

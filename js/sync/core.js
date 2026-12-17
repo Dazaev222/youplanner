@@ -65,9 +65,42 @@ export const SYNC_STATUS_MS = 2000;
 // до ответа сервера — иначе PUT ушёл бы раньше, чем мы узнали серверное.
 // Флаг же говорит и обратное: пока он взведён, серверный снимок локальному
 // не указ (см. cloudSnapshotWins).
-export let syncPending = false;
-export function markSyncPending() { syncPending = true; }
-export function clearSyncPending() { syncPending = false; }
+export const SYNC_PENDING_KEY = 'youplanner.sync.pending';
+const SYNC_PENDING_SECTIONS = ['habits', 'records', 'qaza', 'prayer', 'fast', 'qazaLog', 'sleep', 'schedule'];
+export function loadSyncPending() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SYNC_PENDING_KEY) || '{}');
+    const pending = {};
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return pending;
+    for (const section of SYNC_PENDING_SECTIONS) {
+      if (raw[section] === true) pending[section] = true;
+    }
+    return pending;
+  } catch (e) {
+    return {};
+  }
+}
+export function markSyncPending(section) {
+  if (section === undefined) throw new Error('section required');
+  if (!SYNC_PENDING_SECTIONS.includes(section)) throw new Error('unknown section');
+  const pending = loadSyncPending();
+  pending[section] = true;
+  localStorage.setItem(SYNC_PENDING_KEY, JSON.stringify(pending));
+}
+export function clearSyncPending(section) {
+  if (section === undefined) {
+    localStorage.removeItem(SYNC_PENDING_KEY);
+    return;
+  }
+  const pending = loadSyncPending();
+  delete pending[section];
+  if (Object.keys(pending).length) localStorage.setItem(SYNC_PENDING_KEY, JSON.stringify(pending));
+  else localStorage.removeItem(SYNC_PENDING_KEY);
+}
+export function hasSyncPending(section) {
+  const pending = loadSyncPending();
+  return section === undefined ? Object.keys(pending).length > 0 : pending[section] === true;
+}
 // Чтение приводит данные в порядок и пишет их обратно: дефолты привычек,
 // миграция версии каза, обрезка истории, курсор. Это не правка пользователя,
 // поэтому приоритета локальному состоянию такая запись не даёт и syncPending

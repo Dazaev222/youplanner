@@ -12,7 +12,7 @@ import { SLEEP_KEY, SLEEP_MAX_MINUTES, loadSleep, sleepDurationMinutes, sleepTim
 import { SECTION_WRITE_TS_KEY, STORAGE_KEYS, loadPlannerEnvelope, sectionWriteTsJson } from './storage.js';
 import { normalizePlannerV1 } from '../sync/merge.js';
 import { planPlannerApply } from '../sync/sync.js';
-import { hasData, validCloudArchive, validCloudRecords, validCloudSchedule } from '../sync/core.js';
+import { SYNC_PENDING_KEY, loadSyncPending, hasData, validCloudArchive, validCloudRecords, validCloudSchedule } from '../sync/core.js';
 import { rollbackStagedKeys } from '../core/storage.js';
 // Версия формата резервной копии. Растёт, если меняется состав полей файла:
 // версия 2 добавила раздел tasks, версия 3 — раздел prayer, версия 4 —
@@ -307,6 +307,19 @@ export function applyBackup(data) {
   }
   const writeTsJson = sectionWriteTsJson(writeTsUpdates);
   if (writeTsJson) stage.push({ key: SECTION_WRITE_TS_KEY, value: writeTsJson });
+
+  // Импорт — локальная правка. Pending сохраняется атомарно с данными,
+  // чтобы отказ записи откатывал и данные, и очередь отправки.
+  const pending = loadSyncPending();
+  const pendingKeys = {
+    habits: STORAGE_KEYS.habits, records: STORAGE_KEYS.records,
+    qaza: QAZA_STORAGE_KEY, prayer: PRAYER_KEY, fast: FAST_KEY,
+    qazaLog: QAZA_LOG_KEY, sleep: SLEEP_KEY, schedule: STORAGE_KEYS.schedule,
+  };
+  for (const name of Object.keys(pendingKeys)) {
+    if (stage.some(function (item) { return item.key === pendingKeys[name]; })) pending[name] = true;
+  }
+  stage.push({ key: SYNC_PENDING_KEY, value: JSON.stringify(pending) });
 
   // ── Фаза 2: снимок предыдущего состояния каждого ключа stage ──
   // Журнал — он же протокол отката: written отмечает уже записанные ключи

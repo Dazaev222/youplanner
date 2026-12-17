@@ -264,7 +264,7 @@ test('A. 412 → отказ записи слияния: PUT старого сн
   app.context.setCASRetryBaseMs(30);
   watchStorageErrors(app);
   seedLocal(app);
-  app.run('markSyncPending()');
+  app.run("markSyncPending('habits')");
   // Квота бьёт по разделу записей: запись привычек (первый ключ stage)
   // проходит, запись записей падает — частичная запись, которую обязан
   // откатить writeStaged
@@ -292,7 +292,7 @@ test('A. 412 → отказ записи слияния: PUT старого сн
   // 3) ложного «синхронизировано» нет: метка сверки не сдвинута, pending стоит
   assert.equal(app.sandbox.localStorage.getItem(SYNC_TS_KEY), '1',
     'SYNC_TS сдвинут несостоявшимся обменом');
-  assert.equal(app.run('syncPending'), true, 'pending сброшен без успешного PUT');
+  assert.equal(app.run('hasSyncPending()'), true, 'pending сброшен без успешного PUT');
 
   // 4) ошибка видна: storage:error дошёл до шины
   assert.ok(countStorageErrors(app) >= 1,
@@ -315,7 +315,7 @@ test('A. 412 → отказ записи слияния: PUT старого сн
   assert.ok(body.records && body.records['2026-11-10'], 'своя запись потерялась в PUT');
   assert.notEqual(app.sandbox.localStorage.getItem(SYNC_TS_KEY), '1',
     'успешный обмен не сдвинул метку сверки');
-  assert.equal(app.run('syncPending'), false, 'успешный обмен не снял pending');
+  assert.equal(app.run('hasSyncPending()'), false, 'успешный обмен не снял pending');
 
   // страховка: погасить фоновый дожим, если его взвёл кто-то из обменов
   app.run('if (casRetryTimer) { clearTimeout(casRetryTimer); casRetryTimer = null; }');
@@ -363,7 +363,7 @@ test('B2. 412 при часах далеко позади: перечитанн�
   const app = loadApp({ fetchImpl });
   app.context.setCASRetryBaseMs(30);
   seedLocal(app); // syncTs = 1 — далеко позади чужих часов
-  app.run('markSyncPending()');
+  app.run("markSyncPending('habits')");
 
   await app.context.syncToCloud();
 
@@ -414,7 +414,7 @@ test('C2. Отказ перечитывания после 412: PUT вслепу
   // Базу ретрая НЕ ускоряем: немедленные проверки ниже обязаны уложиться
   // до первого фонового дожима (1 с), чтобы считать именно тот же обмен
   seedLocal(app);
-  app.run('markSyncPending()');
+  app.run("markSyncPending('habits')");
 
   await app.context.syncToCloud();
 
@@ -423,7 +423,7 @@ test('C2. Отказ перечитывания после 412: PUT вслепу
   assert.equal(fetchImpl.okRootPuts.length, 0, 'PUT вслепую достиг сервера');
   assert.equal(app.sandbox.localStorage.getItem(SYNC_TS_KEY), '1',
     'SYNC_TS сдвинут несостоявшимся обменом');
-  assert.equal(app.run('syncPending'), true, 'pending сброшен без успешного PUT');
+  assert.equal(app.run('hasSyncPending()'), true, 'pending сброшен без успешного PUT');
 
   // Сеть восстановилась — дожим сходится через новое чтение/слияние
   const ok = await waitFor(function () {

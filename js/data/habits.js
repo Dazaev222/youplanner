@@ -1,4 +1,5 @@
 import { bus } from '../core/bus.js';
+import { markSyncPending, normalizing } from '../sync/core.js';
 import { safeSetItem } from '../core/storage.js';
 // touchRecordsVersion живёт в records.js рядом с recordsCache, который
 // он защищает: removeHabit ниже мутирует кэш записей in-place и обязан
@@ -82,6 +83,7 @@ export function loadHabits() {
 }
 export function saveHabits(habits) {
   if (!safeSetItem(STORAGE_KEYS.habits, JSON.stringify(habits))) return false;
+  if (!normalizing) markSyncPending('habits');
   bus.emit('data:changed');
   return true;
 }

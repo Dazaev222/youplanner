@@ -73,7 +73,7 @@ function cloudMerge(localQaza, opts) {
     tombstones: {},
   };
   return mergeCloudIntoLocal(local, cloudWithQaza(), Object.assign({
-    pending: true,
+    pendingSections: { qaza: true, qazaLog: true },
     localTs: LOCAL_TS,
   }, opts));
 }
@@ -101,7 +101,7 @@ test('pending: серверный журнал qaza применяется, ес
     schedule: { weekday: [], weekend: [], fasting: [], physical: [] },
     archive: null, tombstones: {},
   };
-  const merged = mergeCloudIntoLocal(local, cloud, { pending: true, localTs: LOCAL_TS });
+  const merged = mergeCloudIntoLocal(local, cloud, { pendingSections: { qazaLog: true }, localTs: LOCAL_TS });
   assert.deepEqual(merged.qazaLog, cloud.qazaLog,
     'на чистом устройстве журнала нет — серверный обязан приехать');
 });
@@ -147,7 +147,7 @@ test('чистое устройство: pending-правка в другом р
 
   // Пользователь успел что-то сделать до первой сверки (или сеть мигнула):
   // pending взведён, но qaza локально не правили.
-  app.run('markSyncPending()');
+  app.run("markSyncPending('records')");
 
   // Ручная сверка при pending отвергает снимок целиком — так и задумано.
   await app.context.syncFromCloud();
@@ -168,8 +168,8 @@ test('чистое устройство: pending-правка в другом р
 test('online не взводит pending: событие сети — не правка данных', () => {
   // Слушатель 'online' навешивается на загрузке модуля (sync.js), init не нужен.
   const app = loadApp();
-  assert.equal(app.run('syncPending'), false);
+  assert.equal(app.run('hasSyncPending()'), false);
   app.dispatchWindowEvent('online');
-  assert.equal(app.run('syncPending'), false,
+  assert.equal(app.run('hasSyncPending()'), false,
     'online без локальной правки не должен запирать серверный снимок');
 });

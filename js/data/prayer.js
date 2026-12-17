@@ -1,4 +1,5 @@
 import { bus } from '../core/bus.js';
+import { markSyncPending, normalizing } from '../sync/core.js';
 import { safeSetItem } from '../core/storage.js';
 import { markSectionWritten } from './storage.js';
 // Координаты и мазхаб живут одним ключом и ходят на сервер одним разделом,
@@ -220,7 +221,10 @@ export function savePrayer(prayer) {
   }))) return false;
   // Метка записи для конвертов LWW (P1-3, js/data/storage.js): правка
   // пользователя — раздел становится свежее
-  markSectionWritten('prayer');
+  if (!normalizing) {
+    markSectionWritten('prayer');
+    markSyncPending('prayer');
+  }
   bus.emit('data:changed');
   return true;
 }

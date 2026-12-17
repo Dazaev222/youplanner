@@ -18,7 +18,7 @@ test('правка данных эмитит data:changed и взводит sync
   assert.equal(app.run('globalThis.__changed'), 1,
     'событие data:changed не дошло до подписчика');
   // подписка взводит syncPending через scheduleSync: правка дороже снимка
-  assert.equal(app.run('syncPending'), true);
+  assert.equal(app.run('hasSyncPending()'), true);
 });
 
 test('safeSetItem при отказе хранилища эмитит storage:error', () => {

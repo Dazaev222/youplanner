@@ -65,7 +65,7 @@ function baseCloud() {
 }
 
 function merge(local, cloud, opts) {
-  return mergeCloudIntoLocal(local, cloud, Object.assign({ pending: false, localTs: LOCAL_TS }, opts));
+  return mergeCloudIntoLocal(local, cloud, Object.assign({ pendingSections: {}, localTs: LOCAL_TS }, opts));
 }
 
 // ── Сервер не новее: слияния нет ────────────────────────────────────────────
@@ -97,7 +97,7 @@ test('записи: разошедшееся поле дня уходит сер
 test('записи при pending: существующий день не трогается, новый приезжает', () => {
   const local = baseLocal();
   local.records['2026-10-25'] = { h2: false };
-  const merged = merge(local, baseCloud(), { pending: true });
+  const merged = merge(local, baseCloud(), { pendingSections: { records: true } });
   assert.deepEqual(merged.records['2026-10-25'], { h2: false }, 'pending-правку затёрло сервером');
   assert.deepEqual(merged.records['2026-10-20'], { h2: true });
 });
@@ -119,7 +119,7 @@ test('привычки при pending: совпадающий id остаётс�
   local.habits = [habit({ id: 'h1', name: 'Локальное имя' })];
   const cloud = baseCloud();
   cloud.habits = [habit({ id: 'h1', name: 'Серверное имя' }), habit({ id: 'h9' })];
-  const merged = merge(local, cloud, { pending: true });
+  const merged = merge(local, cloud, { pendingSections: { habits: true } });
   assert.equal(merged.habits[0].name, 'Локальное имя');
   assert.deepEqual(merged.habits.map(function (h) { return h.id; }), ['h1', 'h9']);
 });
@@ -158,7 +158,7 @@ test('цельные разделы при pending: локально правл�
   // нормализующего чтения. Раздел без метки — дефолт первого запуска, и
   // серверный конверт обязан приехать (см. qaza-clean-device.test.mjs).
   const sectionWrites = { qaza: LOCAL_TS + 1, prayer: LOCAL_TS + 1, fast: LOCAL_TS + 1 };
-  const merged = merge(baseLocal(), baseCloud(), { pending: true, sectionWrites });
+  const merged = merge(baseLocal(), baseCloud(), { pendingSections: { qaza: true, prayer: true, fast: true, sleep: true }, sectionWrites });
   assert.equal(merged.qaza.cursor, 3);
   assert.equal(merged.prayer.madhhab, 'hanafi');
   assert.equal(merged.fast.remaining, 2);
@@ -258,7 +258,7 @@ test('история сна при pending: только заполнение д
     { date: '2026-10-20', bed: '22:00', fall: 10, wake: '05:00', actualWake: '05:00', sleepMin: 410 },
     { date: '2026-10-25', bed: '23:00', fall: 15, wake: '06:30', actualWake: '06:30', sleepMin: 435 },
   ];
-  const merged = merge(baseLocal(), cloud, { pending: true });
+  const merged = merge(baseLocal(), cloud, { pendingSections: { sleep: true } });
   assert.equal(merged.sleep.history[0].bed, '23:30', 'существующий день затёрт при pending');
   assert.equal(merged.sleep.history.length, 2, 'недостающий день не приехал');
 });
@@ -286,7 +286,7 @@ test('журнал каза: записи объединяются, дублик
 });
 
 test('журнал каза при pending не трогается, без локального журнала — берётся серверный', () => {
-  const merged = merge(baseLocal(), baseCloud(), { pending: true });
+  const merged = merge(baseLocal(), baseCloud(), { pendingSections: { qazaLog: true } });
   assert.deepEqual(merged.qazaLog.entries, [{ date: '2026-10-02', namaz: 'fajr', source: 'done' }]);
 
   const local = baseLocal();

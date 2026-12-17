@@ -18,7 +18,7 @@ import { safeSetItem } from '../core/storage.js';
 import { timeoutGuard } from '../core/dom.js';
 // Ядро sync-слоя: константы Firebase, флаги состояния и валидаторы снимка
 // (слито из data/sync.js, sync/state.js и sync/validators.js, этап Y2)
-import { BACKUP_LIMIT, BACKUP_MIN_INTERVAL_MS, FIREBASE_BACKUPS_URL, FIREBASE_PLANNER_URL, FIREBASE_URL, SYNC_DEBOUNCE_MS, SYNC_TS_KEY, clearSyncPending, hasData, markSyncPending, normalizing, saveNormalized, setSyncing, syncPending, syncTs, syncing } from './core.js';
+import { BACKUP_LIMIT, BACKUP_MIN_INTERVAL_MS, FIREBASE_BACKUPS_URL, FIREBASE_PLANNER_URL, FIREBASE_URL, SYNC_DEBOUNCE_MS, SYNC_TS_KEY, clearSyncPending, hasData, saveNormalized, setSyncing, syncTs, syncing } from './core.js';
 import { normalizePlannerV1 } from './merge.js';
 import { refreshAuthToken, getAuthToken, hasSessionRefreshToken } from '../data/firebase-auth.js';
 // Движки применения (АДР 2026-11-08): путь снимка и путь гонки вынесены
@@ -193,7 +193,7 @@ export function serverSnapshotWins(serverTs, localTs, pending) {
 // syncToCloud), а пришедший снимок её уже не трогает — иначе правка пропала бы,
 // не дойдя до сервера. Другое устройство получит её при следующей сверке.
 export function cloudSnapshotWins(serverTs) {
-  return serverSnapshotWins(serverTs, syncTs(), syncPending);
+  return serverSnapshotWins(serverTs, syncTs(), false);
 }
 // Снимок отвергнут, но привычек у нас нет вовсе — берём серверный список,
 // иначе пустой уехал бы наверх и стёр серверный. Исключение — привычки под
@@ -612,7 +612,9 @@ export async function syncToCloudNow() {
       // внутри этого try бросок квоты превращал бы успешный PUT в мнимый
       // сетевой сбой (catch ниже считает сетью любой бросок).
       safeSetItem(SYNC_TS_KEY, String(ts));
-      if (!syncTimer) clearSyncPending();
+      // Очередь могла забрать таймер новой правки, пока старый PUT ещё в пути.
+      // Такой ответ не подтверждает правку, которую отправит следующий обмен.
+      if (!syncTimer && !syncQueued) clearSyncPending();
     }
     return response;
   } catch (e) {
@@ -1029,14 +1031,8 @@ export async function backupCloudSnapshot() {
 // серверный снимок без единой локальной правки — на чистом устройстве это
 // оставляло дефолты и отправляло их наверх (баг владельца 2026-11-12).
 export function scheduleSync(options) {
-  // Правка взводит syncPending всегда (кроме записей при чтении): серверный
-  // снимок застарел — данные правки ещё не дошли наверх. Флаг встаёт и тогда,
-  // когда синк уже идёт: таймер в этом случае не создаётся, но правку
-  // заберёт текущий обмен или следующая отправка. До первой сверки
-  // отправлять нельзя: локальное состояние ещё не сверено, а PUT затирает
-  // узел целиком — правка отправится после ответа.
-  const fromEdit = !options || options.pending !== false;
-  if (fromEdit && !normalizing) markSyncPending();
+  // Pending ставят сохраняющие функции конкретных разделов до события.
+  // Здесь только очередь: сетевое событие само по себе не является правкой.
   if (syncing) return;
   if (!cloudReady) return;
 

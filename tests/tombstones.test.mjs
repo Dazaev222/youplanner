@@ -67,7 +67,7 @@ function baseCloud() {
 }
 
 function merge(local, cloud, opts) {
-  return mergeCloudIntoLocal(local, cloud, Object.assign({ pending: false, localTs: LOCAL_TS }, opts));
+  return mergeCloudIntoLocal(local, cloud, Object.assign({ pendingSections: {}, localTs: LOCAL_TS }, opts));
 }
 
 // ── Валидатор: объект id → число, мусор отбрасывается ───────────────────────

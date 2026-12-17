@@ -1,4 +1,5 @@
 import { bus } from '../core/bus.js';
+import { markSyncPending, normalizing } from '../sync/core.js';
 import { toISODate } from '../core/dates.js';
 import { pad2 } from '../core/dom.js';
 import { safeSetItem } from '../core/storage.js';
@@ -384,7 +385,9 @@ export function loadSleep() {
 // чтобы наверх уехал один PUT.
 export function saveSleepRecord(sleep) {
   if (!sleep || typeof sleep !== 'object') return false;
-  return safeSetItem(SLEEP_KEY, JSON.stringify(sleep));
+  if (!safeSetItem(SLEEP_KEY, JSON.stringify(sleep))) return false;
+  if (!normalizing) markSyncPending('sleep');
+  return true;
 }
 export function saveSleep(sleep) {
   // Контракт boolean, как у saveSleepRecord ниже: невалидный вход — false,
@@ -451,6 +454,7 @@ export function saveSleep(sleep) {
     excluded: excluded,
     history: sleepHistoryEntry(previous ? previous.history : [], entry),
   }))) return false;
+  if (!normalizing) markSyncPending('sleep');
   bus.emit('data:changed');
   return true;
 }

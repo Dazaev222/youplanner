@@ -144,7 +144,7 @@ test('mergeCloudIntoLocal переносит пару в итоговый сни
   const merged = mergeCloudIntoLocal(
     localBase([habit()]),
     cloudBase([archived('h1', 7, 'cloud')]),
-    { pending: false, localTs: LOCAL_TS }
+    { pendingSections: {}, localTs: LOCAL_TS }
   );
 
   assert.equal(merged.habits[0].isArchived, true);

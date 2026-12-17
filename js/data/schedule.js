@@ -1,4 +1,5 @@
 import { bus } from '../core/bus.js';
+import { markSyncPending, normalizing } from '../sync/core.js';
 import { safeSetItem } from '../core/storage.js';
 import { STORAGE_KEYS, markSectionWritten } from './storage.js';
 // Базовое расписание. Хранится по ключу youplanner.schedule: ключа нет в
@@ -124,7 +125,10 @@ export function saveSchedule(schedule) {
   if (!safeSetItem(STORAGE_KEYS.schedule, JSON.stringify(schedule))) return false;
   // Метка записи для конвертов LWW (P1-3, js/data/storage.js): правка
   // пользователя — раздел становится свежее
-  markSectionWritten('schedule');
+  if (!normalizing) {
+    markSectionWritten('schedule');
+    markSyncPending('schedule');
+  }
   bus.emit('data:changed');
   return true;
 }

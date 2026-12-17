@@ -1,4 +1,5 @@
 import { bus } from '../core/bus.js';
+import { markSyncPending, normalizing } from '../sync/core.js';
 import { pluralDays, toISODate } from '../core/dates.js';
 import { safeSetItem } from '../core/storage.js';
 import { markSectionWritten } from './storage.js';
@@ -80,7 +81,10 @@ export function saveFast(fast) {
   }))) return false;
   // Метка записи для конвертов LWW (P1-3, js/data/storage.js): правка
   // пользователя — раздел становится свежее
-  markSectionWritten('fast');
+  if (!normalizing) {
+    markSectionWritten('fast');
+    markSyncPending('fast');
+  }
   bus.emit('data:changed');
   return true;
 }

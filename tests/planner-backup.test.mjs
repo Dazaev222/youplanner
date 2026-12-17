@@ -312,7 +312,7 @@ test('applyBackup не дёргает сеть: публикация — тол�
   assert.equal(app.context.applyBackup(data), true);
   assert.equal(calls.length, 0, 'импорт ушёл в сеть вместо последующего pull+merge');
   // правка взводит pending-флаг: первый же обмен начнётся с GET (INIT), не с PUT-замены
-  assert.equal(app.run('syncPending'), true);
+  assert.equal(app.run('hasSyncPending()'), true);
 });
 
 // ── RED-строка 12: привычки параллельно planner-sync, затем backup round-trip ──

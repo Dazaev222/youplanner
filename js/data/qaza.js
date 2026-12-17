@@ -8,7 +8,7 @@ import { getRecord, setRecord } from './records.js';
 // безвреден: обе стороны зовут друг друга только внутри функций, и на
 // загрузке модулей ни одна ещё не работает
 import { qazaDoneOn } from './stats.js';
-import { normalizing, saveNormalized } from '../sync/core.js';
+import { markSyncPending, normalizing, saveNormalized } from '../sync/core.js';
 import { markSectionWritten } from './storage.js';
 export const QAZA_STORAGE_KEY = 'youplanner.qaza';
 // Привычка, которая показывает счётчик каза за день. Id из спеки трекера:
@@ -194,7 +194,10 @@ export function saveQaza(qaza) {
   // (loadQaza переписывает состояние под saveNormalized на каждом старте) —
   // не правка: двигай она метку, время записи подменялось бы временем
   // чтения/публикации, и сравнение конвертов теряло бы смысл.
-  if (!normalizing) markSectionWritten('qaza');
+  if (!normalizing) {
+    markSectionWritten('qaza');
+    markSyncPending('qaza');
+  }
   bus.emit('data:changed');
   return true;
 }
@@ -263,6 +266,7 @@ function saveQazaLog(log) {
     since: log.since,
     entries: Array.isArray(log.entries) ? log.entries : [],
   }))) return false;
+  if (!normalizing) markSyncPending('qazaLog');
   bus.emit('data:changed');
   return true;
 }
