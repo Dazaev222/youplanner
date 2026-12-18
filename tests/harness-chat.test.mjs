@@ -229,7 +229,28 @@ test('битый createdAt: лента рендерится без ошибки,
   assert.equal(times[2], '', 'невалидная дата не бросает RangeError');
   assert.equal(times[3], '1970-01-01 00:00');
 });
-/* --- Рост поля ---------------------------------------------------------------- */
+
+// №88: обновление чата не сбрасывает прокрутку.
+test('обновление у низа: прокрутка остаётся внизу (№88)', () => {
+  const h = makeChat();
+  // scrollHeight 1000, clientHeight 400, scrollTop 560 → зазор 40 ≤ 80
+  assert.equal(h.chat.isNearBottom(), true);   // scrollTop 560, зазор 40 ≤ 80
+  const items = [];
+  for (let i = 0; i < 10; i++) items.push({ role: 'owner', text: 'с' + i, at: i });
+  h.chat.setMessages(items);
+  assert.equal(h.elements.scroller.scrollTop, 1000,
+    'был у низа — должен прокрутиться к концу');
+});
+
+test('обновление выше низа: позиция сохраняется, лента не выкидывает вниз (№88)', () => {
+  const h = makeChat();
+  h.elements.scroller.scrollTop = 100;   // зазор 500 > 80 — читает выше
+  const items = [];
+  for (let i = 0; i < 10; i++) items.push({ role: 'owner', text: 'с' + i, at: i });
+  h.chat.setMessages(items);
+  assert.equal(h.elements.scroller.scrollTop, 100,
+    'позиция чтения сброшена на низ — пользователь теряет место в ленте');
+});/* --- Рост поля ---------------------------------------------------------------- */
 
 test('textarea растёт по scrollHeight до 126px и дальше прокручивается', () => {
   const h = makeChat();

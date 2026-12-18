@@ -248,10 +248,17 @@ export function createChat({ elements, deps }) {
   }
 
   function setMessages(items) {
+    // Позиция снимается ДО перерисовки: обновление ленты не должно
+    // выкидывать пользователя, читавшего выше. Вниз прокручиваем только
+    // если он уже был у низа (или лента была пуста).
+    const wasNear = isNearBottom();
+    const previousTop = el.scroller.scrollTop;
     state.messages = Array.isArray(items) ? items.slice() : [];
     state.windowStart = Math.max(0, state.messages.length - PAGE_SIZE);
     renderWindow();
-    el.scroller.scrollTop = el.scroller.scrollHeight;
+    el.scroller.scrollTop = wasNear
+      ? el.scroller.scrollHeight
+      : previousTop;
     el.newMessages.hidden = true;
     showFeedback(state.messages.length ? '' : FEEDBACK_EMPTY_NOTE, false);
   }
