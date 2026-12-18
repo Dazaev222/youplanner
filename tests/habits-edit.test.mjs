@@ -46,3 +46,44 @@ test('buildHabitPatch: тип заблокирован у всех привыч�
     assert.equal('type' in patch, false, id + ': тип задан id, правка не ушла');
   }
 });
+/* --- №109: единый лимит длины названия привычки ------------------------------ */
+
+test('№109: название длиннее лимита отклоняется с сообщением о превышении', () => {
+  const app = loadApp();
+  const long = 'а'.repeat(app.run('HABIT_NAME_MAX') + 1);
+
+  const result = app.context.validateHabitForm({ name: long, type: 'boolean' });
+  assert.equal(result.ok, false, 'слишком длинное название должно отклоняться');
+  assert.match(result.error, /не больше \d+ символов/,
+    'сообщение называет лимит: ' + result.error);
+
+  // граница: ровно лимит — проходит (пустое хранилище, дубликата нет)
+  const exact = app.context.validateHabitForm({
+    name: 'а'.repeat(app.run('HABIT_NAME_MAX')), type: 'boolean',
+  });
+  assert.equal(exact.ok, true, 'название ровно по лимиту должно приниматься');
+});
+
+test('№109: поля названия несут maxlength с тем же лимитом', () => {
+  const app = loadApp();
+  const nodes = {};
+  app.sandbox.document.getElementById = (id) =>
+    nodes[id] || (nodes[id] = {
+      id, innerHTML: '', hidden: false, textContent: '',
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+    });
+  app.run('appState.habits = loadHabits();');
+  app.sandbox.localStorage.setItem('youplanner.habits',
+    JSON.stringify([{ id: 'hx', name: 'Тест', type: 'boolean', goal: null }]));
+  app.run('appState.habits = loadHabits();');
+
+  app.context.renderHabitList();
+  const re = new RegExp('maxlength="' + app.run('HABIT_NAME_MAX') + '"');
+  assert.ok(re.test(nodes['habit-list'].innerHTML),
+    'поле названия модалки обязано нести maxlength');
+
+  app.context.renderHabitsEditList();
+  assert.ok(re.test(nodes['habits-edit-list'].innerHTML),
+    'поле названия экрана «Привычки» обязано нести maxlength');
+});

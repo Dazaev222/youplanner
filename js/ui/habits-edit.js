@@ -36,6 +36,10 @@ let renderedEditSignature = null;
 // исчезнет с главного экрана, но история останется.
 export const HABIT_ARCHIVE_CONFIRM =
   'Привычка исчезнет с главного экрана и из ежедневного прогресса. История сохранится.';
+// Единый лимит названия (§109): maxlength формы/строк и проверка в
+// validateHabitForm — одно число, иначе обрезка поля и сообщение о
+// превышении разъезжаются. Считается по trim-значению, как в валидаторе.
+export const HABIT_NAME_MAX = 40;
 // Что рисует editHabitRow: id, название, тип, единица, цель, время и архивный
 // флаг. Любое отличие этих полей — это другая разметка списка.
 function habitsSignature() {
@@ -130,8 +134,8 @@ function modalHabitRow(habit) {
   const row = habitRowFields(habit);
 
   return '<li data-habit-id="' + escapeHtml(habit.id) + '">' +
-    '<input type="text" class="habit-edit-name" value="' + escapeHtml(habit.name) +
-    '" aria-label="Название">' +
+    '<input type="text" class="habit-edit-name" maxlength="' + HABIT_NAME_MAX + '"' +
+    ' value="' + escapeHtml(habit.name) + '" aria-label="Название">' +
     '<select class="habit-type"' + row.lockedAttr + ' aria-label="Тип">' +
     typeOptionsMarkup(habit.type) + '</select>' +
     '<input type="text" class="habit-edit-unit" value="' + escapeHtml(habit.unit || '') +
@@ -165,7 +169,8 @@ function editHabitRow(habit) {
     '</button>' +
     '<div class="habit-row-body">' +
       '<label><span>Название</span>' +
-        '<input type="text" class="edit-name" value="' + escapeHtml(habit.name) + '">' +
+        '<input type="text" class="edit-name" maxlength="' + HABIT_NAME_MAX + '"' +
+        ' value="' + escapeHtml(habit.name) + '">' +
       '</label>' +
       '<label><span>Тип</span>' +
         '<select class="edit-type"' + row.lockedAttr + '>' +
@@ -475,6 +480,11 @@ export function validateHabitForm(data, excludeId) {
   const name = (data && data.name ? String(data.name) : '').trim();
   if (name === '') {
     return { ok: false, error: 'Введите название привычки' };
+  }
+  // Лимит длины (§109): единое правило для формы добавления и обеих
+  // правок — все три пути сохранения проходят через этот валидатор
+  if (name.length > HABIT_NAME_MAX) {
+    return { ok: false, error: 'Название слишком длинное: не больше ' + HABIT_NAME_MAX + ' символов' };
   }
 
   const habits = loadHabits();
