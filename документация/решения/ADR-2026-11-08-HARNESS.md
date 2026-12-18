@@ -1,6 +1,6 @@
 # АДР: Mobile Harness — гибридная архитектура удалённого управления агентами
 
-**Дата:** 2026-11-08. **Статус:** утверждена владельцем. **Автор:** Оркестратор Фабрики.
+**Дата:** 2026-11-08. **Статус:** действующее решение; утверждена владельцем, реализация Harness сверена с кодом 2026-12-18. **Автор:** Оркестратор Фабрики.
 **Основание:** Архитектурный аудит YouPlanner PWA + Telegram Bridge Bot, последующее проектирование системы «Mobile Harness».
 
 ---
@@ -130,16 +130,18 @@ pending → approved → running → completed
 
 ## 5. Deferred / Backlog
 
-- [ ] Verify real-world iOS Web Push delivery on actual hardware
-- [ ] Test Telegram push delivery with app closed from Russia network
-- [ ] Run full Telegram Bridge test suite (`pytest`) to establish green baseline
-- [ ] Evaluate Pushover availability and payment methods from Russia
-- [ ] Set up self-hosted ntfy.sh instance for backup push
-- [ ] Implement Firebase task queue schema
-- [ ] Implement approval state machine
-- [ ] Build Telegram keyboard workflow (Mini App or inline buttons)
-- [ ] Design PC executor agent loop
-- [ ] Define isolation boundary (WSL vs container)
+Сверка с кодом на 2026-12-18 (YouPlanner: `js/harness/*`; Bridge: `агент/`, `бот/`, `облако/`, `тесты/`):
+
+- [ ] Verify real-world iOS Web Push delivery on actual hardware — не проверено (живое устройство)
+- [ ] Test Telegram push delivery with app closed from Russia network — не проверено (живая сеть)
+- [x] Run full Telegram Bridge test suite (`pytest`) to establish green baseline — выполнено по СТАТУС.md (2026-11-24: 61 PASS / 0 FAIL / 1 BLOCKED / 1 SKIP; `bridge-suite-2026-11-24/runs/20261124T023738/summary.json`)
+- [ ] Evaluate Pushover availability and payment methods from Russia — не проверено
+- [ ] Set up self-hosted ntfy.sh instance for backup push — не проверено
+- [x] Implement Firebase task queue schema — реализовано: `js/harness/firebase.js` (`bridge/commands`, `bridge/approvals_v2`, результаты), `облако/harness_client.py`, `агент/harness_agent.py` (SSE + ограниченная очередь, claim CAS)
+- [x] Implement approval state machine — реализовано: `js/harness/approvals.js`, `js/harness/firebase.js` (решение PATCH `{decision, decidedAt}`), `бот/permissions.py`; открытые риски F-01/F-02/F-07/F-08/F-09/F-10/F-12 — на решениях владельца (см. `СТАТУС.md`)
+- [x] Build Telegram keyboard workflow (Mini App or inline buttons) — реализовано: `бот/deliveries.py` (inline `del:<id>:<yes|no>`), `бот/permissions.py`, `облако/miniapp.py`
+- [x] Design PC executor agent loop — реализовано: `агент/harness_agent.py` (SSE-слушатель, очередь, один effect executor, журнал, reconcile), `агент/model_task.py`
+- [x] Define isolation boundary (WSL vs container) — реализовано: Docker-маршрут `агент/docker_runner.py` (одноразовый Linux-контейнер, закреплённый digest) и `агент/sandbox.py`; WSL в коде не используется
 
 ---
 

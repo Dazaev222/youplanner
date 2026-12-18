@@ -1,6 +1,6 @@
 # АДР: Дескрипторная таблица облачных разделов (applyCloudData / applyMergedFromCloud)
 
-Дата: 2026-11-08. Статус: принято и реализовано (сверено 06.12.2026: `js/sync/sections.js`, `js/sync/apply-engine.js`, `js/sync/merge-engine.js`). Автор: Оркестратор Фабрики.
+Дата: 2026-11-08. Статус: принято и реализовано (сверено 2026-12-18: `js/sync/sections.js` — `CLOUD_SECTIONS`, `sectionByName`; `js/sync/apply-engine.js` — `writeStaged`, `planPlannerApply`, `applyCloudData`; `js/sync/merge-engine.js` — `applyMergedFromCloud`). Автор: Оркестратор Фабрики.
 Основание: АДР Фазы 2 (предложение), приказ владельца 2026-11-08 «Рефакторинг applyCloudData».
 
 ## 1. Проблема
@@ -60,11 +60,11 @@ export const CLOUD_SECTIONS = [
 ### 3.2 `js/sync/apply-engine.js` — единая атомарная запись + путь снимка (новый файл, ~140 строк)
 
 - `writeStaged(stage)` — **единственная** реализация трёх фаз (appliedLog, откат при первой ошибке, `storage:error`, `onWrite`-хуки). Её используют оба движка.
-- `applyCloudSnapshot(data, ts)` — generic-луп по `CLOUD_SECTIONS` вместо 11 блоков: unwrap → validate → emptyWins → pending → envelope-win → normalize → snapshotMerge → stage; метки конвертов → карта; planner-ветка остаётся явной (после лупа, прежним кодом); `SECTION_WRITE_TS` и `SYNC_TS` — в конец stage; контракт возврата `true/false/undefined` и флаг `syncing` сохраняются дословно.
+- `applyCloudData(data, ts)` (в раннем плане — `applyCloudSnapshot`, `apply-engine.js:132`) — generic-луп по `CLOUD_SECTIONS` вместо 11 блоков: unwrap → validate → emptyWins → pending → envelope-win → normalize → snapshotMerge → stage; метки конвертов → карта; planner-ветка вынесена явно в `planPlannerApply(cloudRaw)` (`apply-engine.js:85`); `SECTION_WRITE_TS` и `SYNC_TS` — в конец stage; контракт возврата `true/false/undefined` и флаг `syncing` сохраняются дословно.
 
 ### 3.3 `js/sync/merge-engine.js` — путь гонки (новый файл, ~120 строк)
 
-- `applyMergedFromCloud(previous)` сохраняет сигнатуру и наблюдаемое поведение: локальные загрузки — тем же литералом (10 строк, как сейчас); стратегии гонки — диспетчер по `raceMerge`:
+- `applyMergedFromCloud(previous, opts)` (`merge-engine.js:52`) сохраняет сигнатуру и наблюдаемое поведение: локальные загрузки — тем же литералом (10 строк, как сейчас); стратегии гонки — диспетчер по `raceMerge`:
 
 | raceMerge | Реализация |
 |---|---|
@@ -98,7 +98,7 @@ export const CLOUD_SECTIONS = [
 | Воркер | Файл | Вход (контракт из этого АДР) | Выход |
 |---|---|---|---|
 | A | `js/sync/sections.js` | матрица §2 + контракт §3.1 | таблица + `MERGE-NOTES.md` |
-| B | `js/sync/apply-engine.js` | §3.2 + тест-фикстуры sync.test | движок записи + `applyCloudSnapshot` + notes со строкой-рецептом замены в sync.js |
+| B | `js/sync/apply-engine.js` | §3.2 + тест-фикстуры sync.test | движок записи + `applyCloudData` + notes со строкой-рецептом замены в sync.js |
 | C | `js/sync/merge-engine.js` | §3.3 | движок гонки + notes (замена applyMergedFromCloud, правка mergeCloudIntoLocal) |
 
 app.js не трогается никем. Перепайку sync.js/merge.js и коммит делает Оркестратор на сборке (проверено пилотом: воркеры не сорят в общих файлах, я собираю по их notes).
