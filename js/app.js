@@ -508,8 +508,8 @@ function renderBackgroundSettings() {
   dimValue.textContent = dim.value + '%';
 }
 
-// Выбор файла: сжать под экран, положить в IDB, применить. Затемнение
-// сбрасывается на авто-уровень для нового фото (по его яркости)
+// Выбор файла: сжать под экран, положить в IDB и применить. Новое фото
+// получает стандартное затемнение 20%, независимо от его яркости
 async function onBgFilePick() {
   const input = document.getElementById('settings-bg-file');
   const file = input && input.files && input.files[0];
@@ -563,7 +563,7 @@ async function onBgReset() {
   if (bgObjectUrl) URL.revokeObjectURL(bgObjectUrl);
   bgObjectUrl = null;
   bgCurrentBlob = null;
-  applyBackgroundToPage(null, 100);
+  applyBackgroundToPage(null, 0);
   renderBackgroundSettings();
   showToast('Фон сброшен');
 }

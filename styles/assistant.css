@@ -46,10 +46,8 @@ body.view-assistant #app {
   gap: 8px;
 }
 
-/* Кнопки-иконки шапки (очистка истории, настройки): круглые ghost-кнопки
-   из полупрозрачного стекла — тот же liquid-glass приём, что у плавающего
-   таб-бара в mobile.css. Белой заливки btn-secondary больше нет: blur,
-   тонкая рамка и приглушённый цвет иконки (currentColor) вместо неё */
+/* Кнопки-иконки шапки: плотные светлые круглые кнопки. Размер и позиция
+   совпадают с прежними, но фон не пропускает фото и не зависит от blur. */
 .assistant-icon-btn {
   display: inline-flex;
   align-items: center;
@@ -59,9 +57,7 @@ body.view-assistant #app {
   padding: 0;
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.55);
-  -webkit-backdrop-filter: blur(10px) saturate(1.4);
-  backdrop-filter: blur(10px) saturate(1.4);
+  background: var(--surface-card);
   color: var(--text-muted);
   cursor: pointer;
   transition: background-color .15s, border-color .15s, color .15s,
@@ -82,7 +78,7 @@ body.view-assistant #app {
   .assistant-icon-btn:hover {
     color: var(--accent);
     border-color: var(--accent);
-    background: rgba(255, 255, 255, 0.8);
+    background: var(--surface-alt);
   }
 }
 
@@ -91,15 +87,7 @@ body.view-assistant #app {
   outline-offset: 2px;
 }
 
-/* «Уменьшенная прозрачность»: стекло заменяется плотной белой заливкой,
-   blur отключается — кнопка остаётся читаемой */
-@media (prefers-reduced-transparency: reduce) {
-  .assistant-icon-btn {
-    background: var(--surface-card);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
+/* «Уменьшенная прозрачность»: плотная поверхность уже включена по умолчанию. */
 
 /* Лента — единственный скроллируемый слой экрана: растягивается на всё
    пространство между шапкой и доком. overscroll-behavior не пускает прокрутку

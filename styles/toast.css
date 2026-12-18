@@ -1,9 +1,9 @@
 /* --- Тост ---------------------------------------------------------------- */
 /* Плашка-подсказка поверх всех шторок. iPhone-тест Vision (баг 2,
    2026-11-01): плашка наезжала на таб-бар и была нечитаемой. Теперь она
-   поднята над таб-баром с учётом safe-area, крупнее, с полупрозрачным
-   фоном и blur в стиле iOS; закрывается тапом и свайпом вверх, поэтому
-   pointer-events включён (раньше был none намеренно). */
+   поднята над таб-баром с учётом safe-area и использует плотную светлую
+   поверхность: текст не зависит от фото размытия; закрывается тапом и
+   свайпом вверх, поэтому pointer-events включён. */
 #toast {
   position: fixed;
   left: 50%;
@@ -13,14 +13,10 @@
   z-index: 150;
   max-width: calc(100vw - 32px);
   padding: 14px 20px;
+  border: 1px solid var(--border-soft);
   border-radius: 16px;
-  /* iOS-плашка: полупрозрачный тёмный фон и размытие того, что под ней.
-     color-mix с фолбэком: старые Safari остаются на плотном фоне. */
-  background: var(--text);
-  background: color-mix(in srgb, var(--text) 78%, transparent);
-  -webkit-backdrop-filter: blur(14px) saturate(1.4);
-  backdrop-filter: blur(14px) saturate(1.4);
-  color: var(--surface-muted);
+  background: var(--surface-card);
+  color: var(--text);
   /* 16px: с 14px формулировки причин на iPhone читались плохо */
   font-size: 16px;
   line-height: 1.4;

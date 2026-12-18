@@ -13,7 +13,7 @@
    отступ у неё как у подписи в карточке (.qaza-summary) */
 .stats-empty-note {
   margin: 16px 0 0;
-  color: var(--text-tertiary);
+  color: var(--text-muted);
   font-size: 13px;
 }
 

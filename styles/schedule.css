@@ -12,9 +12,12 @@
   display: none;
 }
 
-#schedule-view {
+#schedule-view,
+#schedule-edit-view {
   margin-top: 20px;
   padding: 22px 26px 26px;
+  background: var(--surface-card);
+  border-radius: var(--radius-lg);
 }
 
 #schedule-view[hidden] {

@@ -634,9 +634,9 @@ async function main() {
     await page.click('#settings-btn');
     await page.waitForSelector('#settings-view:not([hidden])', { timeout: 5000 });
 
-    // Ползунок затемнения: значение по умолчанию 80, ставим 35
+    // Ползунок затемнения: значение по умолчанию 20, ставим 35
     const before = await page.inputValue('#settings-bg-dim');
-    assert.equal(before, '80', `стартовое затемнение: ${before}, ожидалось 80`);
+    assert.equal(before, '20', `стартовое затемнение: ${before}, ожидалось 20`);
     await page.locator('#settings-bg-dim').fill('35');
     await page.locator('#settings-bg-dim').dispatchEvent('change');
     await page.waitForTimeout(100);

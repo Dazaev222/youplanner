@@ -11,29 +11,43 @@ import { idbDelete, idbGet, idbPut } from '../core/storage.js';
 import { compressImage } from './image.js';
 
 export const BG_IMAGE_KEY = 'app-background-image';   // ключ записи в IDB
-export const BG_PREFS_KEY = 'youplanner.app_bg';     // localStorage: {dim}
-export const BG_DIM_DEFAULT = 80;                    // % — стартовое затемнение
+export const BG_PREFS_KEY = 'youplanner.app_bg';     // localStorage: {version, dim}
+export const BG_DIM_DEFAULT = 20;                    // % — стартовое затемнение
+const BG_PREFS_VERSION = 2;
 const BG_BLOB_MAX = 800 * 1024;                      // потолок сжатой копии
 
 // --- Затемнение -------------------------------------------------------------
 
+function normalizeBgDim(dim) {
+  if (typeof dim !== 'number' || !Number.isFinite(dim)) return BG_DIM_DEFAULT;
+  return Math.round(Math.min(100, Math.max(0, dim)));
+}
+
 export function loadBgDim() {
+  let parsed;
   try {
     const raw = localStorage.getItem(BG_PREFS_KEY);
-    const parsed = raw ? JSON.parse(raw) : null;
-    if (parsed && typeof parsed.dim === 'number'
-      && parsed.dim >= 0 && parsed.dim <= 100) {
-      return Math.round(parsed.dim);
-    }
+    if (!raw) return BG_DIM_DEFAULT;
+    parsed = JSON.parse(raw);
   } catch (e) {
-    // битый JSON читается как «нет настройки»
+    return BG_DIM_DEFAULT;
   }
-  return BG_DIM_DEFAULT;
+  if (!parsed || typeof parsed !== 'object') return BG_DIM_DEFAULT;
+  if (!Object.prototype.hasOwnProperty.call(parsed, 'version')) {
+    const migrated = BG_DIM_DEFAULT;
+    saveBgDim(migrated);
+    return migrated;
+  }
+  if (parsed.version !== BG_PREFS_VERSION) return BG_DIM_DEFAULT;
+  return normalizeBgDim(parsed.dim);
 }
 
 export function saveBgDim(dim) {
   try {
-    localStorage.setItem(BG_PREFS_KEY, JSON.stringify({ dim: Math.round(dim) }));
+    localStorage.setItem(BG_PREFS_KEY, JSON.stringify({
+      version: BG_PREFS_VERSION,
+      dim: normalizeBgDim(dim),
+    }));
     return true;
   } catch (e) {
     return false;   // затемнение — расходник: survives без записи
@@ -42,32 +56,6 @@ export function saveBgDim(dim) {
 
 function clearBgDim() {
   try { localStorage.removeItem(BG_PREFS_KEY); } catch (e) { /* пусто */ }
-}
-
-// Средняя яркость картинки: замер по крошечному canvas 16×16 — drawImage
-// сам усредняет пиксели при уменьшении. 0 — чёрное, 1 — белое.
-function averageLuma(bitmap) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 16;
-  canvas.height = 16;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return 1;
-  ctx.drawImage(bitmap, 0, 0, 16, 16);
-  const data = ctx.getImageData(0, 0, 16, 16).data;
-  let sum = 0;
-  for (let i = 0; i < data.length; i += 4) {
-    sum += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
-  }
-  return (sum / (data.length / 4)) / 255;
-}
-
-// База для ползунка: чем темнее фото, тем плотнее белый скрим нужен
-// тёмному тексту приложения. Диапазон 55–95%: ниже 55% светлый текст
-// таблицы теряет контраст на пёстрой картинке, выше 95% фото перестаёт
-// быть видно вовсе.
-export function autoDimForBitmap(bitmap) {
-  const luma = averageLuma(bitmap);
-  return Math.round(Math.min(95, Math.max(55, 55 + (1 - luma) * 40)));
 }
 
 // --- Сжатие -----------------------------------------------------------------
@@ -86,16 +74,13 @@ function targetSide() {
 
 // File → Blob под размер экрана. Общее сжатие переехало в js/data/image.js
 // (его же использует Vision в ассистенте); здесь — только фоновые параметры:
-// длинная сторона экрана, потолок 800 КБ и замер яркости для ползунка
-// затемнения — до закрытия bitmap внутри compressImage.
+// длинная сторона экрана, потолок 800 КБ и нейтральное затемнение 20%.
 export async function compressBgImage(file) {
-  let dim = BG_DIM_DEFAULT;
   const compressed = await compressImage(file, {
     maxSide: targetSide(),
     maxBytes: BG_BLOB_MAX,
-    inspect: function (bitmap) { dim = autoDimForBitmap(bitmap); },
   });
-  return { blob: compressed.blob, dim: dim };
+  return { blob: compressed.blob, dim: BG_DIM_DEFAULT };
 }
 
 // --- Хранение ---------------------------------------------------------------

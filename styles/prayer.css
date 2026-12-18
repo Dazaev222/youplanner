@@ -1,9 +1,10 @@
 /* Вкладка «Молитвы» ---------------------------------------------------- */
-/* Контейнеры прозрачные: фон страницы просвечивает. */
 #prayer-view,
 #prayer-settings-view {
   margin-top: 20px;
   padding: 22px 26px 26px;
+  background: var(--surface-card);
+  border-radius: var(--radius-lg);
   animation: qaza-view-in .22s ease-out;
 }
 
@@ -224,7 +225,7 @@
 .prayer-method-option.is-active {
   border-color: transparent;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--text);
 }
 
 /* Радио скрыто визуально, но остаётся фокусируемым: кольцо фокуса рисуется

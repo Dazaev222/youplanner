@@ -22,14 +22,15 @@
   display: none;
 }
 
-/* «Ураза» — карточка того же образца: раздел открывается из шапки каза
-   и живёт внутри той же вкладки. «Цикл сна» — тоже: свой вход, но та же
-   карточка с появлением. Контейнеры прозрачные: фон страницы просвечивает. */
+/* «Ураза» и «Цикл сна» — карточки того же образца. Плотная поверхность
+   защищает сводку, формы и пустые состояния от фотографии. */
 #qaza-view,
 #fast-view,
 #sleep-view {
   margin-top: 20px;
   padding: 22px 26px 26px;
+  background: var(--surface-card);
+  border-radius: var(--radius-lg);
   animation: qaza-view-in .22s ease-out;
 }
 
@@ -63,7 +64,7 @@
 
 .qaza-summary {
   margin: 16px 0 0;
-  color: var(--text-tertiary);
+  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -182,12 +183,12 @@
 /* Цвет плюс слово-пометка — выбор не передаётся только цветом */
 .qaza-start-option.is-cursor {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--text);
   border-color: transparent;
 }
 .qaza-add-option.is-picked {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--text);
   border-color: transparent;
 }
 
@@ -198,7 +199,7 @@
    .btn:focus-visible из styles/layout.css — здесь он не переопределяется. */
 #qaza-done {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--text);
   border: 1px solid rgba(88, 112, 197, 0.3);
 }
 #qaza-done:active {
@@ -233,19 +234,19 @@
 /* Надпись «Начать с: …» над планом */
 .qaza-plan-start {
   margin: 0 0 12px;
-  color: var(--text-tertiary);
+  color: var(--text-muted);
   font-size: 13px;
 }
 
 /* Превью следующих пунктов плана: без кнопки, приглушённые */
 .qaza-plan-next {
-  color: var(--text-tertiary);
+  color: var(--text-muted);
   font-size: 13px;
 }
 
 .qaza-note {
   margin: 16px 0 0;
-  color: var(--text-tertiary);
+  color: var(--text-muted);
 }
 
 .qaza-actions {
@@ -375,7 +376,7 @@
 .qaza-add-hint {
   max-width: 68ch;
   margin: 12px 0 0;
-  color: var(--text-tertiary);
+  color: var(--text-muted);
   font-size: 13px;
 }
 

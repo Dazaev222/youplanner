@@ -64,6 +64,8 @@ body.view-matrix #header {
   flex: none;
   margin-bottom: 12px;
   text-align: center;
+  background: var(--surface-card);
+  border-radius: var(--radius-md);
 }
 
 .matrix-title {
@@ -355,7 +357,7 @@ body.view-matrix #header {
 }
 
 .matrix-task.is-done .matrix-task-title {
-  color: var(--text-tertiary);
+  color: var(--text-muted);
   text-decoration: line-through;
 }
 

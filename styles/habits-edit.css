@@ -1,8 +1,9 @@
 /* --- Экран «Привычки» ---------------------------------------------------- */
-/* Контейнер прозрачный: фон страницы просвечивает. */
 #habits-edit-view {
   margin-top: 20px;
   padding: 22px 26px 26px;
+  background: var(--surface-card);
+  border-radius: var(--radius-lg);
 }
 
 #habits-edit-list {
@@ -164,6 +165,8 @@ body.view-matrix #header-actions {
 #habits-archive-view {
   margin-top: 20px;
   padding: 22px 26px 26px;
+  background: var(--surface-card);
+  border-radius: var(--radius-lg);
 }
 
 #habits-archive-list {

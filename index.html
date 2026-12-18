@@ -89,10 +89,10 @@
 <body>
 <!-- Фон приложения: два фиксированных слоя под контентом (z-index: -1).
      Картинка — сжатая копия пользовательского фото из IndexedDB (URL
-     подставляется в --app-bg-image), поверх — белый скрим с переменной
-     плотностью --bg-scrim-opacity. Без установленного фото оба слоя
-     скрыты (нет класса has-app-bg у body). Локальная настройка устройства:
-     в синхронизацию и файлы копий не входит. -->
+     подставляется в --app-bg-image), поверх — чёрный декоративный скрим
+     с переменной плотностью --bg-scrim-opacity. Без установленного фото
+     оба слоя скрыты (нет класса has-app-bg у body). Локальная настройка
+     устройства: в синхронизацию и файлы копий не входит. -->
 <div id="app-bg-layer" aria-hidden="true"></div>
 <div id="app-bg-scrim" aria-hidden="true"></div>
 <!-- Разметка страницы YouPlanner. Только содержимое <body>: шапка, таблица привычек, модалка. -->
@@ -578,8 +578,8 @@
           <label class="settings-bg-dim" for="settings-bg-dim">
             <span class="settings-bg-dim-label">Затемнение</span>
             <input type="range" id="settings-bg-dim" min="0" max="100" step="1"
-                   value="80" aria-label="Затемнение фона">
-            <span class="settings-bg-dim-value" id="settings-bg-dim-value">80%</span>
+                   value="20" aria-label="Затемнение фона">
+            <span class="settings-bg-dim-value" id="settings-bg-dim-value">20%</span>
           </label>
         </div>
       </li>

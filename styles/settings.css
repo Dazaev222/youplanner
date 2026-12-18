@@ -21,7 +21,8 @@
 }
 
 /* Статистика открывается из Настроек и живёт карточкой того же образца.
-   Контейнеры прозрачные: фон страницы просвечивает. */
+   Плотная поверхность защищает подписи от фотографии; вложенные строки
+   сохраняют свои собственные заливки без дополнительной внешней тени. */
 #settings-view,
 #stats-view,
 #stats-qaza-view,
@@ -31,6 +32,8 @@
 #stats-sleep-view {
   margin-top: 20px;
   padding: 22px 26px 26px;
+  background: var(--surface-card);
+  border-radius: var(--radius-lg);
 }
 
 #settings-view[hidden] {
@@ -85,7 +88,7 @@
 }
 
 .settings-chevron {
-  color: var(--text-tertiary);
+  color: var(--text-muted);
   font-size: 20px;
   line-height: 1;
 }
@@ -94,7 +97,7 @@
    Селектор составной намеренно: одиночный .settings-version проигрывает
    правилу .settings-row:hover, и текст окрашивался бы в акцент при наведении. */
 .settings-row.settings-version {
-  color: var(--text-tertiary);
+  color: var(--text-muted);
   font-size: 13px;
   cursor: default;
 }
@@ -103,7 +106,7 @@
    над полями: составной селектор, как у версии, иначе .settings-row:hover
    красил бы его в акцент. */
 .settings-row.settings-owner-title {
-  color: var(--text-tertiary);
+  color: var(--text-muted);
   font-size: 13px;
   cursor: default;
 }
@@ -121,7 +124,7 @@
    пишутся отдельными строками (разделитель \n ставит js/app.js). */
 .settings-owner-status {
   margin: 0;
-  color: var(--text-tertiary);
+  color: var(--text-muted);
   font-size: 13px;
   white-space: pre-line;
   overflow-wrap: anywhere;
@@ -133,12 +136,12 @@
 }
 
 /* --- Фон приложения -------------------------------------------------------- */
-/* Два фиксированных слоя под контентом: фото (cover, центр) и белый скрим
-   с переменной плотностью. position: fixed вместо background-attachment:
-   fixed — последний на iOS Safari перерисовывает фон при каждом кадре
-   прокрутки и лагает; фиксированный слой композитится один раз.
-   Слои включаются только классом body.has-app-bg: без фото скрим не должен
-   затемнять обычный белый фон страницы. */
+/* Два фиксированных слоя под контентом: фото (cover, центр) и чёрный
+   декоративный скрим с переменной плотностью. position: fixed вместо
+   background-attachment: fixed — последний на iOS Safari перерисовывает
+   фон при каждом кадре прокрутки и лагает; фиксированный слой
+   композитится один раз. Слои включаются только классом body.has-app-bg:
+   без фото скрим не должен затемнять обычный белый фон страницы. */
 
 #app-bg-layer,
 #app-bg-scrim {
@@ -157,19 +160,18 @@ body.has-app-bg #app-bg-layer {
   background-repeat: no-repeat;
 }
 
-/* Скрим держит тёмный текст приложения читаемым на любом фото: базовая
-   плотность подбирается по средней яркости картинки (js/data/background.js),
-   ползунком в Настройках пользователь правит сам */
+/* Затемняется только фото. Светлые поверхности и текст сохраняют свою
+   яркость независимо от положения ползунка. */
 body.has-app-bg #app-bg-scrim {
   display: block;
-  background: rgba(254, 254, 254, var(--bg-scrim-opacity, 0.8));
+  background: rgba(0, 0, 0, var(--bg-scrim-opacity, 0.2));
 }
 
 /* --- Панель «Фон приложения» в Настройках ---------------------------------- */
 
-.settings-bg-title {
-  /* Заголовок группы: не кнопка, погашен как подпись */
-  color: var(--text-tertiary);
+.settings-row.settings-bg-title {
+  /* Заголовок группы: не кнопка, приглушён как содержательная подпись */
+  color: var(--text-muted);
   cursor: default;
 }
 
