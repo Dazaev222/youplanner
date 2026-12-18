@@ -147,3 +147,58 @@ test('отказ записи в хранилище: отмена возвращ
   assert.equal(app.context.qazaTotalRemaining(qaza), snapTotal,
     'неудачная отмена изменила очередь в памяти');
 });
+
+// №118: двойной тап «Отменить последнее» выполнял отмену дважды — второй
+// тап снимал уже предыдущую запись истории. Блокировка до результата,
+// после отказа кнопка оживает сразу.
+
+test('№118: двойной тап отмены снимает только одну запись истории', async () => {
+  const app = loadApp();
+  const nodes = mountDom(app);
+  const qaza = app.context.loadQaza(true);
+  app.context.setQazaState(qaza);
+  const day = app.context.kazaDayFor(new Date());
+
+  assert.equal(app.context.markQazaDone(qaza, day), true);
+  assert.equal(app.context.markQazaDone(qaza, day), true);
+  app.context.renderQazaView();
+  const historyBefore = qaza.history.length;
+  assert.equal(historyBefore, 2);
+
+  app.context.onQazaUndo();   // первый тап
+  app.context.onQazaUndo();   // второй тап под блокировкой
+  assert.equal(qaza.history.length, historyBefore - 1,
+    'двойной тап снял две записи истории');
+
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  assert.equal(nodes['qaza-undo'].disabled, false,
+    'кнопка не ожила после снятия блокировки');
+  app.context.onQazaUndo();
+  assert.equal(qaza.history.length, historyBefore - 2,
+    'после снятия блокировки отмена должна работать снова');
+});
+
+test('№118: отказ записи не запечатывает кнопку отмены', () => {
+  const app = loadApp();
+  const nodes = mountDom(app);
+  const qaza = app.context.loadQaza(true);
+  app.context.setQazaState(qaza);
+  const day = app.context.kazaDayFor(new Date());
+
+  assert.equal(app.context.markQazaDone(qaza, day), true);
+  app.context.renderQazaView();
+
+  app.sandbox.localStorage.setItem = () => {
+    const error = new Error('QuotaExceededError');
+    error.name = 'QuotaExceededError';
+    throw error;
+  };
+  app.context.onQazaUndo();
+  assert.equal(nodes['qaza-undo'].disabled, false,
+    'после отказа кнопка обязана быть активной — иначе отменить уже нечем');
+
+  // хранилище починилось: отмена проходит без «залипшей» блокировки
+  app.sandbox.localStorage.setItem = () => {};
+  app.context.onQazaUndo();
+  assert.equal(qaza.history.length, 0, 'отмена после отказа не сработала');
+});

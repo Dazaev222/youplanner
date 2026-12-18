@@ -164,3 +164,50 @@ test('первый запуск (ключа нет) — без пугающег�
   assert.equal(nodes.get('fast-init-note').textContent, '',
     'чистое хранилище не «повреждённые данные», а первый запуск');
 });
+
+// №118: двойной тап «Возместить 1 день» возмещал два дня подряд — второй
+// тап срабатывал до перерисовки. Блокировка до результата, после отказа
+// кнопка оживает сразу.
+
+test('№118: двойной тап «Возместить 1 день» возмещает только один день', async () => {
+  const { context } = loadApp();
+  const nodes = fastDom(context, {
+    'youplanner.qaza.fast': JSON.stringify({ version: 1, remaining: 3, history: [] }),
+  });
+  context.renderFastView();
+
+  context.onFastDone();   // первый тап
+  context.onFastDone();   // второй тап под блокировкой
+  assert.equal(context.loadFast().remaining, 2,
+    'двойной тап возместил два дня');
+
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  assert.equal(nodes.get('fast-done').disabled, false,
+    'кнопка не ожила после снятия блокировки');
+  context.onFastDone();
+  assert.equal(context.loadFast().remaining, 1,
+    'после снятия блокировки возмещение должно работать снова');
+});
+
+test('№118: отказ записи не запечатывает «Возместить 1 день»', () => {
+  const { context } = loadApp();
+  const nodes = fastDom(context, {
+    'youplanner.qaza.fast': JSON.stringify({ version: 1, remaining: 3, history: [] }),
+  });
+  context.renderFastView();
+
+  const realSet = context.localStorage.setItem.bind(context.localStorage);
+  context.localStorage.setItem = () => {
+    const error = new Error('QuotaExceededError');
+    error.name = 'QuotaExceededError';
+    throw error;
+  };
+  context.onFastDone();
+  assert.equal(nodes.get('fast-done').disabled, false,
+    'после отказа кнопка обязана быть активной');
+  assert.equal(context.loadFast().remaining, 3, 'отказ не должен менять остаток');
+
+  context.localStorage.setItem = realSet;
+  context.onFastDone();
+  assert.equal(context.loadFast().remaining, 2, 'возмещение после отказа не сработало');
+});

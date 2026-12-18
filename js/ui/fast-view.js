@@ -68,15 +68,41 @@ export function onFastInitCancel() {
   fastInitMode = null;
   renderFastView();
 }
+// Защита от двойного тапа (§118): без неё второй тап возмещал бы второй
+// день, пока экран ещё не перерисовался. Кнопка гасится до результата;
+// при отказе — оживает сразу, повторная попытка разрешена.
+const FAST_DONE_LOCK_MS = 450;
+let fastDoneProcessing = false;
+
 // «Возместить 1 день». Кнопка при нулевом остатке погашена, но обработчик
 // проверяет остаток сам: погашенная кнопка — подсказка, а не защита,
 // и остаток не должен уйти в минус нажатием из консоли или скрипта.
 export function onFastDone() {
+  if (fastDoneProcessing) return;
   const fast = loadFast();
   if (!fast || fast.remaining <= 0) return;
 
-  if (!markFastDone(fast)) return;
-  renderFastView();
+  fastDoneProcessing = true;
+  const done = document.getElementById('fast-done');
+  if (done) done.disabled = true;
+
+  let ok = false;
+  try {
+    ok = markFastDone(fast);
+    if (ok) renderFastView();
+  } finally {
+    if (ok) {
+      setTimeout(function () {
+        fastDoneProcessing = false;
+        renderFastView();
+      }, FAST_DONE_LOCK_MS);
+    } else {
+      fastDoneProcessing = false;
+      const retry = document.getElementById('fast-done');
+      const current = loadFast();
+      if (retry) retry.disabled = !current || current.remaining <= 0;
+    }
+  }
 }
 // «Сохранить» формы. Один обработчик на три случая: режим решает, что делать
 // с введённым числом. Неверный ввод оставляет форму открытой — исправлять

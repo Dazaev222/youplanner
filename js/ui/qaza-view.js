@@ -13,6 +13,10 @@ export let qazaAddPick = null;
 // блокировка, повторное списание не допускается; затем кнопка оживает.
 const QAZA_DONE_LOCK_MS = 450;
 let qazaDoneProcessing = false;
+// Та же защита от двойного тапа у «Отменить последнее» (§118): без неё
+// второй тап снимал бы уже предыдущую запись истории. Кнопка гасится до
+// результата; при отказе — оживает сразу.
+let qazaUndoProcessing = false;
 export function renderQazaView() {
   if (!qazaState) return;
 
@@ -247,9 +251,31 @@ export function onQazaDone(event) {
 // Отмена работает с тем днём, к которому отнесена верхняя запись (§7):
 // запись, зачтённая вчера, снимается там же, где и легла.
 export function onQazaUndo() {
-  if (!undoQazaDone(qazaState, kazaDayFor(new Date()))) return;
-  renderQazaView();
-  bus.emit('qaza:changed');
+  if (qazaUndoProcessing) return;
+  qazaUndoProcessing = true;
+  const undo = document.getElementById('qaza-undo');
+  if (undo) undo.disabled = true;
+
+  let ok = false;
+  try {
+    ok = undoQazaDone(qazaState, kazaDayFor(new Date()));
+    if (ok) {
+      renderQazaView();
+      bus.emit('qaza:changed');
+    }
+  } finally {
+    // Отказ: кнопка оживает сразу, повторная попытка разрешена. Успех:
+    // короткая блокировка, второй тап не снимает соседнюю запись истории.
+    if (ok) {
+      setTimeout(function () {
+        qazaUndoProcessing = false;
+        if (qazaState) renderQazaPlan();
+      }, QAZA_DONE_LOCK_MS);
+    } else {
+      qazaUndoProcessing = false;
+      if (qazaState) renderQazaPlan();
+    }
+  }
 }
 // Разметка ячейки каза: число выполненных за день либо прочерк
 export function qazaCellMarkup(date) {
