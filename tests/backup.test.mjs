@@ -225,3 +225,17 @@ test('№75: валидный сон проходит оба пути', () => {
   assert.ok(data, 'валидная копия отвергнута импортом');
   assert.equal(context.validCloudSleep(data.sleep), true, 'валидный сон отвергнут облаком');
 });
+
+// Прямая проверка облачного валидатора на записи версии 7 (history нет):
+// именно она падала на старом коде — validCloudSleep заканчивался
+// `return Array.isArray(sleep.history)`, что для undefined даёт false.
+// Тесты выше этого не ловили: старый parseBackup уже принимал файл без
+// history (проверка `history !== undefined && !Array.isArray(...)`), поэтому
+// импорт проходил и до фикса, а расхождение с облаком оставалось невидимым.
+test('№75: облачный валидатор принимает сон без history (версия 7)', () => {
+  const { context } = loadApp();
+  const backup = defaultBackup();
+  delete backup.sleep.history;
+  assert.equal(context.validCloudSleep(backup.sleep), true,
+    'облачный валидатор отверг сон версии 7 без history');
+});
