@@ -224,3 +224,58 @@ for (const scenario of sleepCases) {
     scenario.run(context);
   });
 }
+
+// №62: отказ записи сна перетирал введённое значение рендером из хранилища
+// молча. Теперь: ошибка видна, а введённое значение остаётся в поле.
+
+function installSleepDom(sandbox) {
+  const nodes = {};
+  const make = (id, extra) => (nodes[id] = Object.assign({
+    id: id, value: '', checked: false, hidden: false,
+    textContent: '', innerHTML: '', style: {},
+    addEventListener() {}, removeEventListener() {},
+    setAttribute() {}, getAttribute: () => null,
+  }, extra || {}));
+  make('toast', { hidden: true });
+  make('sleep-bed');
+  make('sleep-wake');
+  make('sleep-fall');
+  make('sleep-follow-rec', { checked: false });
+  make('sleep-on-plan', { checked: true });
+  make('sleep-real-wake');
+  make('sleep-real-wake-field');
+  make('sleep-real-wake-note');
+  make('sleep-excluded', { checked: false });
+  make('sleep-result');
+  sandbox.document.getElementById = (id) => nodes[id] || null;
+  return nodes;
+}
+
+test('№62: отказ записи сна — ошибка видна, введённое значение не пропадает', () => {
+  const app = loadApp();
+  const nodes = installSleepDom(app.sandbox);
+  // В хранилище уже лежит прежний режим: 23:00–07:00.
+  app.sandbox.localStorage.setItem('youplanner.sleep', JSON.stringify({
+    bed: '23:00', fall: 0, wake: '07:00', actualWake: '07:00', sleepMin: 480,
+  }));
+
+  // Пользователь меняет время отхода на 22:30.
+  nodes['sleep-bed'].value = '22:30';
+  nodes['sleep-wake'].value = '07:00';
+  nodes['sleep-fall'].value = '0';
+  app.context.onSleepFieldChange();
+
+  // Хранилище отказывает в записи.
+  app.sandbox.localStorage.setItem = () => {
+    const error = new Error('QuotaExceededError');
+    error.name = 'QuotaExceededError';
+    throw error;
+  };
+  app.context.flushPendingSleepSave();
+
+  assert.equal(nodes['sleep-bed'].value, '22:30',
+    'введённое значение затёрто рендером из хранилища');
+  assert.equal(nodes.toast.hidden, false, 'ошибка записи не показана');
+  assert.match(nodes.toast.textContent, /Не удалось сохранить/);
+  assert.match(nodes.toast.textContent, /режим сна/);
+});

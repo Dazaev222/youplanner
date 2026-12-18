@@ -1,4 +1,4 @@
-import { debounce, escapeHtml } from '../core/dom.js';
+import { debounce, escapeHtml, showErrorToast } from '../core/dom.js';
 import { actualWakeTime, loadSleep, saveSleep, sleepAnchors, sleepCycleLabel, sleepCycleTimes, sleepDurationMinutes, sleepFallMinutes, sleepFormatDuration, sleepTimeMinutes } from '../data/sleep.js';
 // Значение поля экрана. Поля читаются как есть: набор, который видит человек
 export function sleepFieldValue(id) {
@@ -236,7 +236,8 @@ export function sleepBarMarkup(bed, fall, wake, cycles) {
 // события полей: колесо времени на телефоне присылает только change
 const SLEEP_SAVE_DEBOUNCE_MS = 500;
 // Запись решения в хранилище. Неудача saveSleep (хранилище отказало) —
-// полный рендер экрана: поля перечитываются из данных, как раньше.
+// ошибка вслух; введённые значения НЕ перетираются рендером из хранилища:
+// иначе человек теряёт набранное без объяснения причин (№62).
 function commitSleepDecision(decision) {
   if (!saveSleep({
     bed: decision.bed,
@@ -248,8 +249,8 @@ function commitSleepDecision(decision) {
     realSleepMin: decision.realSleepMin,
     excluded: decision.excluded,
   })) {
-    renderSleepView();
-    syncRealWakeField();
+    showErrorToast('Не удалось сохранить режим сна — изменение не записалось, '
+      + 'введите значение ещё раз');
   }
 }
 const debouncedSleepSave = debounce(commitSleepDecision, SLEEP_SAVE_DEBOUNCE_MS);
