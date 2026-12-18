@@ -91,11 +91,23 @@ for (const tz of ZONES) {
 for (const tz of ZONES) {
   test(tz + ': getMonthDatesToToday(ноябрь 2026) — только ноябрь, без сдвига месяца', () => {
     const r = run(tz);
-    assert.equal(r.month.allNovember, true,
-      tz + ': в окне месяца появились чужие месяцы: ' + JSON.stringify(r.month));
-    assert.equal(r.month.count, Math.min(30, r.month.todayDate),
-      tz + ': длина окна не совпала с «1-е число…сегодня»');
-    assert.equal(r.month.first, '2026-11-01');
+    // «Сегодня» закреплено в дочернем процессе; ожидания выведены из календаря:
+    // месяц не начался — пусто, идёт — с 1-го по сегодня, закончился — все 30 дней.
+    const expected = {
+      '2026-10-31': { count: 0, first: null, last: null },
+      '2026-11-01': { count: 1, first: '2026-11-01', last: '2026-11-01' },
+      '2026-11-15': { count: 15, first: '2026-11-01', last: '2026-11-15' },
+      '2026-11-30': { count: 30, first: '2026-11-01', last: '2026-11-30' },
+      '2026-12-01': { count: 30, first: '2026-11-01', last: '2026-11-30' },
+      '2027-03-10': { count: 30, first: '2026-11-01', last: '2026-11-30' },
+    };
+    for (const [today, want] of Object.entries(expected)) {
+      const got = r.month[today];
+      assert.equal(got.allNovember, true,
+        tz + ' (сегодня ' + today + '): в окне месяца появились чужие месяцы: ' + JSON.stringify(got));
+      assert.deepEqual({ count: got.count, first: got.first, last: got.last }, want,
+        tz + ' (сегодня ' + today + '): окно не совпало с «1-е число…сегодня»');
+    }
   });
 }
 

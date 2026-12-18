@@ -66,16 +66,41 @@ function weekStartAll() {
   };
 }
 
+// «Сегодня» закреплено: полдень указанной даты в локальной зоне процесса, так
+// что календарный день одинаков во всех зонах и не зависит от запуска теста.
+function withFixedToday(iso, fn) {
+  const RealDate = Date;
+  const [y, m, d] = iso.split('-').map(Number);
+  const fixed = new RealDate(y, m - 1, d, 12, 0, 0).getTime();
+  class FixedDate extends RealDate {
+    constructor(...args) {
+      if (args.length === 0) super(fixed);
+      else super(...args);
+    }
+    static now() { return fixed; }
+  }
+  globalThis.Date = FixedDate;
+  try {
+    return fn();
+  } finally {
+    globalThis.Date = RealDate;
+  }
+}
+
+const MONTH_TODAYS = ['2026-10-31', '2026-11-01', '2026-11-15', '2026-11-30', '2026-12-01', '2027-03-10'];
+
 function monthDates() {
-  const dates = getMonthDatesToToday(2026, 10); // индекс 10 = ноябрь 2026
-  const now = new Date();
-  return {
-    todayDate: now.getDate(),
-    allNovember: dates.every((iso) => /^2026-11-\d{2}$/.test(iso)),
-    count: dates.length,
-    first: dates[0] || null,
-    last: dates[dates.length - 1] || null,
-  };
+  const out = {};
+  for (const today of MONTH_TODAYS) {
+    const dates = withFixedToday(today, () => getMonthDatesToToday(2026, 10)); // индекс 10 = ноябрь 2026
+    out[today] = {
+      allNovember: dates.every((iso) => /^2026-11-\d{2}$/.test(iso)),
+      count: dates.length,
+      first: dates[0] || null,
+      last: dates[dates.length - 1] || null,
+    };
+  }
+  return out;
 }
 
 function kazaProbes() {
