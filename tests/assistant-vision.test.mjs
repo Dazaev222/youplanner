@@ -748,6 +748,52 @@ test('10 фото за раз: прикрепляются первые 3, пов
     'нет тоста про лимит: «' + els.toast.textContent + '»');
 });
 
+// ── №101: тост успеха не затирает ошибку отправки фото ──────────────────────
+// Тост один (#toast): поздний «Фото прикреплено к чату» перезаписывал тост
+// «Не удалось обработать…» — пользователь видел «успех» при частичном сбое.
+// №101: регрессионные тесты — тост успеха не затирает ошибку медиа.
+// Вставляется сразу после теста «10 фото за раз…» в assistant-vision.test.mjs.
+
+test('частичный сбой: сжатое фото прикрепляется, но тост сообщает о сбое, не об успехе (№101)', async () => {
+  const { sandbox, context } = loadApp();
+  const { els } = bindVisionDom(sandbox);
+  sandbox.FileReader = makeFileReader();
+  sandbox.compressImage = async (file) => {
+    if (file.name === 'битый.jpg') throw new Error('не декодировано');
+    return {
+      blob: { type: 'image/jpeg', size: 100 * 1024,
+        __dataUrl: 'data:image/jpeg;base64,QUFB' },
+      width: 100,
+      height: 100,
+    };
+  };
+
+  await context.compressChatImages(
+    [makeFile('битый.jpg'), makeFile('ок.jpg')], () => {});
+
+  assert.equal(context.getImageContext().length, 1, 'валидное фото не прикрепилось');
+  assert.ok(els.toast.textContent.indexOf('Прикреплено 1 из 2') !== -1
+    && els.toast.textContent.indexOf('не обработалось') !== -1,
+    'итоговый тост не сообщает о сбое: «' + els.toast.textContent + '»');
+  assert.ok(els.toast.textContent.indexOf('Фото прикреплено к чату') === -1,
+    'тост успеха затёр ошибку частичного сбоя');
+});
+
+test('полный сбой: остаётся тост ошибки, успеха нет, индикатор чист (№101)', async () => {
+  const { sandbox, context } = loadApp();
+  const { els } = bindVisionDom(sandbox);
+  sandbox.FileReader = makeFileReader();
+  sandbox.compressImage = async () => { throw new Error('не декодировано'); };
+
+  await context.compressChatImages([makeFile('битый.jpg')], () => {});
+
+  assert.equal(context.getImageContext(), null, 'битое фото прикрепилось');
+  assert.ok(els.toast.textContent.indexOf('Не удалось обработать') !== -1,
+    'нет тоста ошибки: «' + els.toast.textContent + '»');
+  assert.ok(els.toast.textContent.indexOf('Фото прикреплено') === -1,
+    'тост успеха при полном сбое');
+  assert.equal(els['assistant-image-indicator'].hidden, true, 'индикатор «Сжимаю…» завис');
+});
 test('onAssistantSubmit: реплика во время сжатия фото уходит сразу после него (баг 1)', async () => {
   const fetchCalls = [];
   const app = loadApp({

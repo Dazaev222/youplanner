@@ -335,6 +335,7 @@ export async function compressChatImages(fileList, refreshControls) {
     setImageIndicator('Сжимаю…');
     const added = [];
     let limitSkipped = 0;
+    let failed = 0;
     for (let i = 0; i < fileList.length; i++) {
       if (added.length >= room) {
         limitSkipped = fileList.length - i;
@@ -362,13 +363,21 @@ export async function compressChatImages(fileList, refreshControls) {
           + file.name + '):', e);
         showErrorToast('Не удалось обработать «' + file.name
           + '» — файл слишком большой или это не изображение');
+        failed++;
       }
     }
     if (added.length) {
       imageContext = (imageContext || []).concat(added);
       updateImageIndicator();
-      showToast('Фото прикреплено к чату'
-        + (added.length > 1 ? ' (' + added.length + ' шт.)' : ''));
+      // Если часть файлов не сжалась — не рапортовать «успех»: тост один,
+      // и поздний «Фото прикреплено к чату» затирал бы ошибку обработчика.
+      if (failed > 0) {
+        showErrorToast('Прикреплено ' + added.length + ' из ' + fileList.length
+          + ' — ' + failed + ' не обработалось');
+      } else {
+        showToast('Фото прикреплено к чату'
+          + (added.length > 1 ? ' (' + added.length + ' шт.)' : ''));
+      }
       if (limitSkipped > 0) {
         showErrorToast('Взяты первые ' + added.length + ' — не больше '
           + ASSISTANT_IMAGE_MAX + ' фото за раз');
