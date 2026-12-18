@@ -37,7 +37,20 @@ function makeDataset(overrides = {}) {
     statistics: {
       schemaVersion: 1,
       asOfMs: 1731900000000,
+      startedAtMs: 1731700000000,
       timeZone: 'Europe/Moscow',
+      durationUnit: 'milliseconds',
+      currentMs: 50000000,
+      bestMs: 50000000,
+      bestInterval: {
+        startMs: 1731800000000,
+        endMs: 1731850000000,
+        durationMs: 50000000,
+        kind: 'completed',
+        fromEventId: 'e1',
+        toEventId: 'e2',
+      },
+      averageBetweenRelapsesMs: 50000000,
       relapseCount: 2,
       triggerFrequencies: [{ triggerId: 't1', count: 5 }],
       reasonFrequencies: [],
@@ -126,6 +139,23 @@ test('allowlist: outbox, mutations и сырые цепочки не перед�
   assert.ok(!('mutations' in payload), 'mutations в payload');
   assert.ok(!('policy' in payload), 'политика категорий не входит в общий анализ');
   assert.ok(!('uid' in payload) && !('deviceId' in payload) && !('journalId' in payload));
+});
+
+test('сообщения: единицы, среднее между срывами и происхождение рекорда однозначны', () => {
+  const context = buildDiaryContext(makeDataset());
+  const payload = userPayload(context);
+
+  assert.deepEqual(payload.units, { timestamps: 'milliseconds', durations: 'milliseconds' });
+  assert.equal(payload.statistics.durationUnit, 'milliseconds');
+  assert.equal(payload.statistics.currentDurationSeconds, 50000);
+  assert.equal(payload.statistics.bestDurationSeconds, 50000);
+  assert.equal(payload.statistics.averageBetweenRelapsesMs, 50000000);
+  assert.equal(payload.statistics.averageBetweenRelapsesSeconds, 50000);
+  assert.equal(payload.statistics.averageBetweenRelapsesDuration, '0:13:53:20');
+  assert.equal(payload.statistics.bestInterval.kind, 'completed');
+  assert.equal(payload.statistics.bestInterval.toEventId, 'e2');
+  assert.match(context.request.messages[0].content, /averageBetweenRelapsesMs/);
+  assert.match(context.request.messages[0].content, /миллисекунды/);
 });
 
 test('allowlist: partial-история сохраняет статус покрытия и pending-информацию', () => {

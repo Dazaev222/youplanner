@@ -118,6 +118,10 @@ test('buildAnalysisDataset: вся история, pending помечен, ст�
   assert.deepEqual(dataset.completeness.pendingEventIds, ['event-2']);
   assert.equal(dataset.statistics.relapseCount, 2);
   assert.equal(dataset.statistics.currentMs, DAY);
+  assert.equal(dataset.statistics.durationUnit, 'milliseconds');
+  assert.equal(dataset.statistics.averageBetweenRelapsesMs, 89 * DAY);
+  assert.equal(dataset.statistics.bestInterval.kind, 'completed');
+  assert.equal(dataset.statistics.bestInterval.toEventId, 'event-2');
   assert.equal(dataset.events.length, 2);
   assert.equal(dataset.events[1].reason, 'Усталость');
   assert.equal(dataset.triggers[0].name, 'Стресс');
@@ -608,6 +612,137 @@ test('service: subscribe отдаёт проекцию и обновляется
   clock.now = () => T0 + 2 * DAY;
   assert.equal((await service.confirmRelapse({ reason: 'Ещё' })).ok, true);
   assert.equal(seen.length, 2, 'после отписки обновлений нет');
+});
+
+// ТЗ §7/§8: размер ответа и одного анализа ограничен 1 MiB, превышение —
+// LIMIT_EXCEEDED с деталями, без молчаливого обрезания и без черновика.
+const ONE_MIB = 1024 * 1024;
+
+test('validateAnalysisProposal: ответ крупнее 1 MiB — LIMIT_EXCEEDED до разбора JSON', () => {
+  const padded = JSON.stringify(proposal()) + ' '.repeat(ONE_MIB);
+  const result = validateAnalysisProposal(padded, { eventIds: ['event-1'], triggerIds: ['trigger-stress'] });
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, 'LIMIT_EXCEEDED');
+  assert.equal(result.error.details.limit, 'analysisBytes');
+  assert.equal(result.error.details.max, ONE_MIB);
+});
+
+test('requestAnalysis: ответ крупнее 1 MiB не становится черновиком и не повторяется', async () => {
+  const snap = snapshot({
+    events: { 'event-1': event('event-1', 1) },
+    triggerCreations: { 'trigger-stress': trigger('trigger-stress', 'Стресс') },
+  });
+  const dataset = (await buildAnalysisDataset({ snapshot: snap, nowMs: T0 + 2 * DAY })).value;
+  const calls = [];
+  const provider = {
+    model: 'test-model',
+    async complete(request) {
+      calls.push(request);
+      return { ok: true, value: { text: JSON.stringify(proposal()) + ' '.repeat(ONE_MIB) } };
+    },
+  };
+
+  const result = await requestAnalysis({
+    dataset,
+    provider,
+    keyStore: { getKey: async () => 'sk-live-secret-123' },
+    clock: { now: () => T0 + 2 * DAY },
+    crypto: globalThis.crypto,
+  });
+
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, 'LIMIT_EXCEEDED');
+  assert.equal(calls.length, 1, 'платный запрос не повторяется');
+  assert.equal(JSON.stringify(result).includes('sk-live-secret-123'), false);
+});
+
+test('validateAnalysis: анализ крупнее 1 MiB отклоняется как LIMIT_EXCEEDED', async () => {
+  const { validateAnalysis } = await import('../js/harness/diary/schema.js');
+  const name = 'Я'.repeat(200);
+  const categories = [];
+  for (let i = 0; i < 3000; i += 1) categories.push({ id: `category-${i}`, name });
+  const record = {
+    analysisId: 'analysis-big',
+    schemaVersion: 1,
+    sourceFingerprint: 'sha256:' + 'a'.repeat(64),
+    coveredEventIds: ['event-1'],
+    model: 'test-model',
+    generatedAtMs: T0,
+    completeness: 'complete',
+    proposal: proposal({ categories, triggerMappings: [], reasonGroups: [] }),
+  };
+  assert.ok(Buffer.byteLength(JSON.stringify(record)) > ONE_MIB, 'фикстура должна быть больше 1 MiB');
+
+  const result = validateAnalysis(record);
+
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, 'LIMIT_EXCEEDED');
+  assert.equal(result.error.details.limit, 'analysisBytes');
+
+  const small = validateAnalysis({ ...record, proposal: proposal() });
+  assert.equal(small.ok, true, JSON.stringify(small));
+});
+
+// Лимит считается в байтах UTF-8, а не в символах: кириллица — 2 байта,
+// эмодзи (суррогатная пара) — 4 байта, одиночный суррогат — 3 байта.
+test('analysisSizeError: граница 1 MiB в байтах для кириллицы (2 байта на символ)', async () => {
+  const { analysisSizeError } = await import('../js/harness/diary/schema.js');
+  const cyr = '\u042F';
+  const atLimit = cyr.repeat(ONE_MIB / 2);
+  assert.equal(Buffer.byteLength(atLimit), ONE_MIB);
+  assert.equal(analysisSizeError(atLimit, 'proposal'), null, 'ровно 1 MiB допустим');
+
+  const over = atLimit + cyr;
+  assert.ok(over.length < ONE_MIB, 'по числу символов лимит не превышен');
+  const result = analysisSizeError(over, 'proposal');
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, 'LIMIT_EXCEEDED');
+  assert.equal(result.error.details.limit, 'analysisBytes');
+  assert.equal(result.error.retryable, false);
+});
+
+test('analysisSizeError: граница 1 MiB в байтах для эмодзи (4 байта, суррогатная пара)', async () => {
+  const { analysisSizeError } = await import('../js/harness/diary/schema.js');
+  const emoji = '\u{1F600}';
+  const atLimit = emoji.repeat(ONE_MIB / 4);
+  assert.equal(Buffer.byteLength(atLimit), ONE_MIB);
+  assert.equal(analysisSizeError(atLimit, 'proposal'), null, 'ровно 1 MiB допустим');
+
+  const over = atLimit + emoji;
+  assert.ok(over.length < ONE_MIB, 'по длине строки (UTF-16) лимит не превышен');
+  const result = analysisSizeError(over, 'proposal');
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, 'LIMIT_EXCEEDED');
+});
+
+test('analysisSizeError: счёт байтов совпадает с Buffer.byteLength на смешанном тексте', async () => {
+  const { analysisSizeError } = await import('../js/harness/diary/schema.js');
+  const parts = ['a', '\u042F', '\u20AC', '\u{1F600}', '\uD800', '\uDC00', '\u{1F468}\u200D\u{1F469}'];
+  for (let i = 0; i < parts.length; i += 1) {
+    for (let j = 0; j < parts.length; j += 1) {
+      const unit = parts[i] + parts[j];
+      const bytes = Buffer.byteLength(unit);
+      const count = Math.floor(ONE_MIB / bytes);
+      const text = unit.repeat(count);
+      const exact = Buffer.byteLength(text);
+      const expectOver = exact > ONE_MIB;
+      const result = analysisSizeError(text, 'proposal');
+      assert.equal(result !== null, expectOver, `unit #${i}/${j}, bytes=${exact}`);
+      const bumped = text + unit;
+      const bumpedOver = Buffer.byteLength(bumped) > ONE_MIB;
+      assert.equal(analysisSizeError(bumped, 'proposal') !== null, bumpedOver, `bumped #${i}/${j}`);
+    }
+  }
+});
+
+test('validateAnalysisProposal: JSON-ответ с эмодзи крупнее 1 MiB — LIMIT_EXCEEDED, хотя символов меньше', () => {
+  const summary = '\u{1F600}'.repeat(ONE_MIB / 4 + 1);
+  const raw = JSON.stringify(proposal({ summary }));
+  assert.ok(raw.length < ONE_MIB + 1000 && Buffer.byteLength(raw) > ONE_MIB);
+  const result = validateAnalysisProposal(raw, { eventIds: ['event-1'], triggerIds: ['trigger-stress'] });
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, 'LIMIT_EXCEEDED');
+  assert.equal(result.error.details.limit, 'analysisBytes');
 });
 
 test('requestAnalysis: 2 порции с суммарным summary > 4000 символов — черновик сохраняется', async () => {

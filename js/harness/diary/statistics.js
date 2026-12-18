@@ -152,10 +152,23 @@ export function calculateStatistics({
 
   const sorted = sortEvents(events);
   const intervals = buildIntervals(startedAtMs, sorted, nowMs);
-  const completed = intervals.filter((item) => item.kind === 'completed');
   const current = intervals[intervals.length - 1];
   const currentMs = current ? current.durationMs : 0;
-  const bestMs = Math.max(0, currentMs, ...completed.map((item) => item.durationMs));
+  let bestMs = 0;
+  let bestInterval = null;
+  for (const interval of intervals) {
+    if (interval.durationMs > bestMs) {
+      bestMs = interval.durationMs;
+      bestInterval = interval;
+    }
+  }
+  let betweenRelapsesMs = 0;
+  for (let index = 1; index < sorted.length; index += 1) {
+    betweenRelapsesMs += Math.max(0, sorted[index].occurredAtMs - sorted[index - 1].occurredAtMs);
+  }
+  const averageBetweenRelapsesMs = sorted.length > 1
+    ? betweenRelapsesMs / (sorted.length - 1)
+    : null;
 
   const byMonth = new Map();
   for (const interval of intervals) {
@@ -200,8 +213,11 @@ export function calculateStatistics({
     asOfMs: nowMs,
     startedAtMs,
     timeZone,
+    durationUnit: 'milliseconds',
     currentMs,
     bestMs,
+    bestInterval: bestInterval ? { ...bestInterval } : null,
+    averageBetweenRelapsesMs,
     relapseCount: sorted.length,
     events: sorted,
     intervals,
@@ -213,6 +229,7 @@ export function calculateStatistics({
       allTime: {
         currentMs,
         bestMs,
+        averageBetweenRelapsesMs,
         relapseCount: sorted.length,
         triggerFrequencies: calculateFrequencies(sorted, 'triggerId'),
         reasonFrequencies: calculateFrequencies(sorted, 'reason'),

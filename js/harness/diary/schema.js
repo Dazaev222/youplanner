@@ -2,7 +2,7 @@
    Только чистые функции: allowlist полей, типы, диапазоны, зависимости.
    Полные календарные проверки, статистика и SHA-256 — в других модулях. */
 
-import { invalid, ok } from './errors.js';
+import { fail, invalid, ok } from './errors.js';
 import { isFirebaseKey, RESERVED_OPERATION_ID } from './ids.js';
 
 export const SCHEMA_VERSION = 1;
@@ -472,8 +472,41 @@ export function validateChanges(type, rawChanges) {
 
 const COMPLETENESS_VALUES = ['complete', 'partial', 'unknown'];
 
+function utf8Length(text) {
+  let bytes = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code < 0x80) bytes += 1;
+    else if (code < 0x800) bytes += 2;
+    else if (code >= 0xD800 && code <= 0xDBFF && i + 1 < text.length) {
+      const next = text.charCodeAt(i + 1);
+      if (next >= 0xDC00 && next <= 0xDFFF) {
+        bytes += 4;
+        i += 1;
+      } else bytes += 3;
+    } else bytes += 3;
+  }
+  return bytes;
+}
+
+// ТЗ §7/§8: один анализ и сырой ответ модели — не больше 1 MiB (UTF-8).
+export function analysisSizeError(value, path) {
+  let bytes;
+  try {
+    bytes = utf8Length(typeof value === 'string' ? value : JSON.stringify(value));
+  } catch (error) {
+    return null;
+  }
+  if (bytes <= LIMITS.analysisBytes) return null;
+  return fail('LIMIT_EXCEEDED', 'Анализ больше 1 MiB', {
+    path, limit: 'analysisBytes', max: LIMITS.analysisBytes,
+  }, false);
+}
+
 export function validateAnalysis(raw) {
   if (!isObject(raw)) return invalid('analysis', 'Анализ должен быть объектом');
+  const sizeError = analysisSizeError(raw, 'analysis');
+  if (sizeError) return sizeError;
   const record = normalizeRecord(raw);
   const fields = checkFields(record, ANALYSIS_FIELDS, 'analysis');
   if (fields) return fields;

@@ -43,6 +43,7 @@ test('без срывов текущая серия идёт от старта �
   const result = stats({ nowMs: START + 2 * HOUR });
   assert.equal(result.currentMs, 2 * HOUR);
   assert.equal(result.bestMs, 2 * HOUR);
+  assert.equal(result.durationUnit, 'milliseconds');
   assert.equal(result.relapseCount, 0);
   assert.deepEqual(result.intervals.map((item) => item.kind), ['current']);
 });
@@ -185,6 +186,65 @@ test('частоты: точные строки причин и категори
     fromMs: START + 90 * MINUTE,
     toMs: START + 150 * MINUTE,
   }), [{ value: 'Стресс', count: 1 }]);
+});
+
+test('большая история: рекорд вычисляется без spread-лимита аргументов', () => {
+  const events = Array.from({ length: 1000 }, (_, index) => event(
+    `event-${String(index).padStart(4, '0')}`,
+    START + index,
+  ));
+  const nativeMax = Math.max;
+  Math.max = (...values) => {
+    assert.ok(values.length <= 4, 'рекорд не должен передавать все интервалы аргументами Math.max');
+    return nativeMax(...values);
+  };
+  try {
+    const result = stats({ events, nowMs: START + 999 });
+    assert.equal(result.relapseCount, 1000);
+    assert.equal(result.bestMs, 1);
+    assert.equal(result.currentMs, 0);
+  } finally {
+    Math.max = nativeMax;
+  }
+});
+
+test('рекорд сохраняет происхождение: начальная серия или наблюдённый интервал', () => {
+  const initial = stats({ nowMs: START + 2 * HOUR });
+  assert.equal(initial.bestInterval.kind, 'current');
+  assert.equal(initial.bestInterval.startMs, START);
+  assert.equal(initial.bestInterval.durationMs, 2 * HOUR);
+
+  const observed = stats({
+    events: [event('event-a', START + HOUR), event('event-b', START + 3 * HOUR)],
+    nowMs: START + 6 * HOUR,
+  });
+  assert.equal(observed.bestInterval.kind, 'current');
+  assert.equal(observed.bestInterval.fromEventId, 'event-b');
+
+  const completed = stats({
+    events: [event('event-a', START + 5 * HOUR)],
+    nowMs: START + 6 * HOUR,
+  });
+  assert.equal(completed.bestInterval.kind, 'completed');
+  assert.equal(completed.bestInterval.toEventId, 'event-a');
+});
+
+test('среднее между срывами считает только промежутки между событиями', () => {
+  const first = START + 5 * MINUTE;
+  const second = first + 90 * 1000;
+  const result = stats({
+    events: [event('event-b', second), event('event-a', first)],
+    nowMs: second + HOUR,
+  });
+  assert.equal(result.averageBetweenRelapsesMs, 90 * 1000);
+
+  const sameTime = stats({
+    events: [event('event-a', first), event('event-b', first)],
+    nowMs: first + HOUR,
+  });
+  assert.equal(sameTime.averageBetweenRelapsesMs, 0);
+  assert.equal(stats().averageBetweenRelapsesMs, null);
+  assert.equal(stats({ events: [event('event-a', first)] }).averageBetweenRelapsesMs, null);
 });
 
 test('buildIntervals не возвращает отрицательных длительностей', () => {

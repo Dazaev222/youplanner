@@ -19,6 +19,7 @@
 // Модуль не делает сетевых и персональных ходов: без DOM, localStorage и fetch.
 
 import { ANALYSIS_LIMITS, planAnalysisChunks } from '../harness/diary/analysis.js';
+import { formatDiaryDuration } from '../harness/diary-ui/view-model.js';
 
 // Поля датасета, которые адаптер имеет право читать. Всё остальное
 // (uid/deviceId/journalId/outbox/прочее) игнорируется ещё на входе.
@@ -35,6 +36,10 @@ const SYSTEM_PROMPT = [
   'Дай наблюдения и рекомендации по закономерностям: без медицинских диагнозов',
   'и без выдуманных причин. Отвечай по-русски, кратко и по существу.',
   'Если данных мало для вывода — так и скажи, не выдумывай.',
+  'Все поля с суффиксом Ms — миллисекунды. averageBetweenRelapsesMs уже рассчитано',
+  'приложением как среднее только между соседними срывами; не дели общий срок',
+  'на relapseCount. bestInterval показывает, из какого отрезка получен рекорд,',
+  'включая возможную пользовательскую начальную длительность.',
 ].join(' ');
 
 function sanitizeTriggers(triggers) {
@@ -47,16 +52,45 @@ function sanitizeTriggers(triggers) {
     }));
 }
 
+function secondsOf(value) {
+  return typeof value === 'number' && Number.isFinite(value) ? value / 1000 : null;
+}
+
+function sanitizeChatInterval(interval) {
+  if (!interval || typeof interval !== 'object') return null;
+  return {
+    startMs: interval.startMs,
+    endMs: interval.endMs,
+    durationMs: interval.durationMs,
+    kind: interval.kind === 'current' ? 'current' : 'completed',
+    fromEventId: typeof interval.fromEventId === 'string' ? interval.fromEventId : null,
+    toEventId: typeof interval.toEventId === 'string' ? interval.toEventId : null,
+  };
+}
+
 function sanitizeDiaryStatistics(statistics) {
   if (!statistics || typeof statistics !== 'object') return null;
   const periods = statistics.periods || {};
+  const averageMs = typeof statistics.averageBetweenRelapsesMs === 'number'
+    && Number.isFinite(statistics.averageBetweenRelapsesMs)
+    ? statistics.averageBetweenRelapsesMs
+    : null;
   return {
     schemaVersion: statistics.schemaVersion,
     asOfMs: statistics.asOfMs,
     startedAtMs: statistics.startedAtMs,
     timeZone: statistics.timeZone,
+    durationUnit: 'milliseconds',
     currentMs: statistics.currentMs,
+    currentDurationSeconds: secondsOf(statistics.currentMs),
     bestMs: statistics.bestMs,
+    bestDurationSeconds: secondsOf(statistics.bestMs),
+    bestInterval: sanitizeChatInterval(statistics.bestInterval),
+    averageBetweenRelapsesMs: averageMs,
+    averageBetweenRelapsesSeconds: secondsOf(averageMs),
+    averageBetweenRelapsesDuration: averageMs === null
+      ? null
+      : formatDiaryDuration(averageMs, true),
     relapseCount: statistics.relapseCount,
     segmentsByMonth: (statistics.segmentsByMonth || []).map((item) => ({
       month: item.month,
@@ -130,6 +164,7 @@ export function buildDiaryContext(dataset, options) {
     : 'diary-' + Date.now();
 
   const payload = {
+    units: { timestamps: 'milliseconds', durations: 'milliseconds' },
     asOfMs: typeof dataset.asOfMs === 'number' ? dataset.asOfMs : null,
     timeZone: typeof dataset.timeZone === 'string' ? dataset.timeZone : null,
     completeness: sanitizeCompleteness(dataset.completeness),
