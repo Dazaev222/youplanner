@@ -497,9 +497,14 @@
         <div id="assistant-api-panel" role="tabpanel" aria-label="API Ключ" hidden>
           <p class="qaza-summary">Ключ от neuraldeep.ru хранится только на этом
             устройстве и никуда не отправляется вместе с данными.</p>
+          <p id="assistant-key-status" class="qaza-summary"></p>
           <div class="form-fields">
             <input id="assistant-key-input" type="password" placeholder="API-ключ"
                    autocomplete="off" aria-label="API-ключ">
+            <!-- Удаление ключа: действие необратимое и с подтверждением,
+                 видно только когда ключ на устройстве есть -->
+            <button type="button" id="assistant-key-delete" class="btn btn-secondary"
+                    hidden>Удалить ключ</button>
           </div>
           <h3>Модель</h3>
           <div class="form-fields">

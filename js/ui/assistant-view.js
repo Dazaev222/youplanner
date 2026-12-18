@@ -1292,6 +1292,8 @@ export function openAssistantKeyModal(initialTab) {
   const input = document.getElementById('assistant-key-input');
   const error = document.getElementById('assistant-key-error');
   const select = document.getElementById('assistant-model-select');
+  const status = document.getElementById('assistant-key-status');
+  const removeButton = document.getElementById('assistant-key-delete');
   if (!modal) return;
   // Модалка может быть уже на экране: 401 пришёл, пока человек правит ключ,
   // или шестерёнка нажата повторно. Повторное заполнение с устройства
@@ -1299,6 +1301,16 @@ export function openAssistantKeyModal(initialTab) {
   // ошибку валидации при этом снимаем.
   const alreadyOpen = !modal.hidden;
   if (error) error.textContent = '';
+  // Подпись состояния ключа обновляется и на уже открытой модалке: после
+  // «Удалить ключ» окно остаётся на экране и обязано сказать, что изменилось.
+  // Кнопка удаления без ключа — тупик, поэтому прячем её вместе с надписью
+  const hasKey = Boolean(readAssistantApiKey());
+  if (status) {
+    status.textContent = hasKey
+      ? 'Ключ сохранён на устройстве.'
+      : 'Ключ не задан: ассистент не отвечает.';
+  }
+  if (removeButton) removeButton.hidden = !hasKey;
   if (!alreadyOpen) {
     if (input) {
       input.value = readAssistantApiKey() || '';
@@ -1383,6 +1395,34 @@ export function onAssistantKeySave() {
 
 export function onAssistantKeyCancel() {
   closeAssistantKeyModal();
+}
+
+// Удаление сохранённого ключа. «Сохранить» пустой ключ не пишет (см. выше),
+// поэтому другого пути убрать ключ с устройства не было. Действие необратимое
+// и молча ломает все последующие запросы, поэтому просим подтверждение и
+// обновляем подпись экрана: без ключа ассистент не отвечает, и человек должен
+// увидеть это сразу, а не по ошибке в чате.
+export function onAssistantKeyDelete() {
+  const input = document.getElementById('assistant-key-input');
+  const error = document.getElementById('assistant-key-error');
+  if (!readAssistantApiKey()) {
+    if (error) error.textContent = 'Ключ и так не задан — удалять нечего.';
+    return;
+  }
+  if (!confirm('Удалить сохранённый ключ? Ассистент перестанет отвечать, '
+    + 'пока вы не вставите новый.')) return;
+  try {
+    localStorage.removeItem(ASSISTANT_API_KEY);
+  } catch (e) {
+    if (error) error.textContent = 'Браузер не дал удалить ключ: память недоступна.';
+    return;
+  }
+  // Поле чистим намеренно: «Отмена» вернёт ключ, а пустое поле — честный образ
+  // того, что теперь лежит на устройстве
+  if (input) input.value = '';
+  if (error) error.textContent = '';
+  renderAssistantView();
+  showToast('Ключ удалён');
 }
 
 // Очистка истории: действие необратимое, поэтому с подтверждением.

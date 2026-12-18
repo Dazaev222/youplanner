@@ -13,7 +13,8 @@ import {
   isAssistantDeletePopupOpen, onAssistantChipClick, onAssistantClear,
   onAssistantFormSubmit, onAssistantImageClear, onAssistantImagePick,
   onAssistantInputInput, onAssistantInputKeydown, onAssistantKeyCancel,
-  onAssistantKeySave, onAssistantModelChange, onAssistantPdfClear,
+  onAssistantKeyDelete, onAssistantKeySave, onAssistantModelChange,
+  onAssistantPdfClear,
   onAssistantPdfPick, onAssistantPersonaRangeInput, onAssistantSettingsTabClick,
   openAssistantKeyModal,
 } from '../ui/assistant-view.js';
@@ -108,6 +109,11 @@ export function bindScreensEvents() {
 
   const assistantKeyCancel = document.getElementById('assistant-key-cancel');
   if (assistantKeyCancel) assistantKeyCancel.addEventListener('click', onAssistantKeyCancel);
+
+  const assistantKeyDelete = document.getElementById('assistant-key-delete');
+  if (assistantKeyDelete) {
+    assistantKeyDelete.addEventListener('click', onAssistantKeyDelete);
+  }
 
   const assistantKeyClose = document.getElementById('assistant-key-close');
   if (assistantKeyClose) assistantKeyClose.addEventListener('click', closeAssistantKeyModal);

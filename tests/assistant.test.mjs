@@ -1381,3 +1381,66 @@ test('payload: битый JSON персонализации — дефолты �
   assert.equal(bodies[0].temperature, 0.3);
   assert.equal(bodies[0].max_tokens, 1000);
 });
+// --- Удаление сохранённого ключа (баг №54) -----------------------------------
+//
+// «Сохранить» пустую строку ключом не считает, поэтому у ключа с устройства не
+// было пути удаления вовсе: очистить поле было недостаточно — при следующем
+// открытии модалки оно заполнялось сохранённым ключом обратно. Удаление стало
+// явным действием с подтверждением и с честной подписью экрана.
+
+function bindKeyDeleteDom(sandbox, overrides) {
+  return bindAssistantSettingsDom(sandbox, Object.assign({
+    'assistant-key-status': { textContent: '' },
+    'assistant-key-delete': { hidden: true },
+    'assistant-hint': { textContent: '' },
+  }, overrides || {}));
+}
+
+test('onAssistantKeyDelete: сохранённый ключ удаляется, подпись экрана обновляется', () => {
+  const { sandbox, context } = loadApp();
+  const els = bindKeyDeleteDom(sandbox);
+  sandbox.confirm = () => true;
+  sandbox.localStorage.setItem('youplanner.api_key', 'ascii-key');
+  els['assistant-key-delete'].hidden = false;
+
+  context.onAssistantKeyDelete();
+
+  assert.equal(sandbox.localStorage.getItem('youplanner.api_key'), null,
+    'ключ должен исчезнуть с устройства');
+  assert.equal(els['assistant-key-input'].value, '', 'поле ключа остаётся пустым');
+  assert.equal(els['toast'].textContent, 'Ключ удалён');
+  assert.equal(els['assistant-hint'].textContent,
+    'Ключ не задан: введите его, чтобы задавать вопросы.',
+    'подпись экрана должна говорить правду о состоянии ключа');
+  assert.match(els['assistant-key-status'].textContent, /Ключ не задан/);
+  assert.equal(els['assistant-key-delete'].hidden, true,
+    'без ключа кнопка удаления — тупик: прячем её');
+});
+
+test('onAssistantKeyDelete: отказ в подтверждении оставляет ключ на месте', () => {
+  const { sandbox, context } = loadApp();
+  const els = bindKeyDeleteDom(sandbox);
+  sandbox.confirm = () => false;
+  sandbox.localStorage.setItem('youplanner.api_key', 'ascii-key');
+
+  context.onAssistantKeyDelete();
+
+  assert.equal(sandbox.localStorage.getItem('youplanner.api_key'), 'ascii-key',
+    'без подтвер... ключ остаётся: удаление необратимо');
+  assert.equal(els['toast'].textContent, '',
+    'тост успеха при отмене показывать нельзя');
+  assert.equal(els['assistant-hint'].textContent, '', 'подпись экрана не тронута');
+});
+
+test('onAssistantKeyDelete: ключа нет — объяснение вместо пустого удаления', () => {
+  const { sandbox, context } = loadApp();
+  const els = bindKeyDeleteDom(sandbox);
+  sandbox.confirm = () => true;
+
+  context.onAssistantKeyDelete();
+
+  assert.match(els['assistant-key-error'].textContent, /удалять нечего/);
+  assert.equal(sandbox.localStorage.getItem('youplanner.api_key'), null);
+  assert.equal(els['toast'].textContent, '',
+    '«Ключ удалён» без ключа — ложь, тоста быть не должно');
+});
