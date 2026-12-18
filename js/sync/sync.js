@@ -983,10 +983,16 @@ async function fetchCloudNode() {
     headers: { 'X-Firebase-ETag': 'true' },
   });
   if (!response.ok) throw new Error('нет ответа');
-  lastCloudEtag = readResponseEtag(response);
-  noteCloudEtagSupport(lastCloudEtag);
+  // Сначала тело: при обрыве response.json() пара «снимок+метка» обязана
+  // остаться от предыдущего успешного чтения. Иначе новая метка уживалась бы
+  // со старым снимком, гейт «нет метки» (sync.js:563) не срабатывал, и PUT
+  // уходил бы с If-Match по новой метке и телом по старому снимку (без
+  // слияния и без чужих разделов вроде diaryV1) — потеря чужих правок.
   const previous = await response.json();
   lastCloudSnapshot = previous && typeof previous === 'object' ? previous : null;
+  const etag = readResponseEtag(response);
+  lastCloudEtag = etag;
+  noteCloudEtagSupport(etag);
   return lastCloudSnapshot;
 }
 // Сервер ответил на чтение, но ETag не отдал (прокси срезает заголовок,
