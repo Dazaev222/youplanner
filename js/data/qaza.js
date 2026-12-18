@@ -270,12 +270,31 @@ function saveQazaLog(log) {
   bus.emit('data:changed');
   return true;
 }
+// Состояние ключа журнала для записи (§19): «ключа нет» — первый запуск,
+// журнал правомерно заводится с нуля; «ключ нечитаем» — битый JSON, не
+// объект или нечего восстановить, и перезаписывать его нельзя: старая
+// история пропадёт навсегда. Хранилище недоступно — живём как при первом запуске:
+// запись и так упадёт на safeSetItem.
+function qazaLogKeyMissing() {
+  let raw = null;
+  try {
+    raw = localStorage.getItem(QAZA_LOG_KEY);
+  } catch (e) {
+    return true;
+  }
+  if (raw === null) return true;
+  return loadQazaLog() !== null;
+}
 // Одно событие в журнал. Журнала нет — он заводится с since по дате первой
-// записи: за дни до неё статистика читает h6, за неё и позже — журнал (§5).
+// записи: за дни до него статистика читает h6, за неё и позже — журнал (§5).
+// Ключ при этом есть, но нечитаем (§19) — запись блокируется: старый append
+// начинал новый журнал и стирал повреждённый, унося историю без следа.
 export function appendQazaLog(namaz, date, source) {
   if (NAMAZ_ORDER.indexOf(namaz) === -1) return false;
   if (source !== QAZA_SOURCE_DONE && source !== QAZA_SOURCE_MANUAL) return false;
   if (!validQazaLogDate(date)) return false;
+
+  if (!qazaLogKeyMissing()) return false;
 
   const log = loadQazaLog() ||
     { version: QAZA_LOG_VERSION, since: date, entries: [] };

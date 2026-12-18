@@ -143,3 +143,61 @@ test('порченые entries при валидном since: журнал чи�
     entries: [],
   });
 });
+/* --- №19: повреждённый журнал не перезаписывается новой записью ------------ */
+
+/* Старый appendQazaLog при loadQazaLog() === null начинал новый журнал и
+   saveQazaLog стирал повреждённое значение — история пропадала без следа.
+   Теперь «ключа нет» (первый запуск) и «ключ нечитаем» (§19) различаются:
+   при повреждении запись блокируется, сырое значение остаётся в хранилище. */
+
+test('№19: битый JSON журнала не перезаписывается appendQazaLog', () => {
+  const app = loadApp();
+  const raw = '{битый json журнала';
+  app.sandbox.localStorage.setItem(QAZA_LOG_KEY, raw);
+
+  assert.equal(app.context.appendQazaLog('fajr', '2026-12-19', 'done'), false,
+    'при нечитаемом журнале запись блокируется');
+  assert.equal(app.sandbox.localStorage.getItem(QAZA_LOG_KEY), raw,
+    'сырое повреждённое значение остаётся нетронутым');
+
+  // Стек тоже не должен меняться: markQazaDone откатывает остаток при отказе
+  const qaza = JSON.parse(JSON.stringify(app.context.loadQaza()));
+  const before = JSON.stringify(qaza);
+  assert.equal(app.context.markQazaDone(qaza, '2026-12-19'), false);
+  assert.equal(JSON.stringify(qaza), before, 'откат возвращает состояние каза');
+  assert.equal(app.sandbox.localStorage.getItem(QAZA_LOG_KEY), raw);
+});
+
+test('№19: журнал не-объект тоже блокирует запись', () => {
+  const app = loadApp();
+  app.sandbox.localStorage.setItem(QAZA_LOG_KEY, JSON.stringify([1, 2, 3]));
+
+  assert.equal(app.context.appendQazaLog('fajr', '2026-12-19', 'done'), false);
+  assert.equal(app.sandbox.localStorage.getItem(QAZA_LOG_KEY), JSON.stringify([1, 2, 3]),
+    'массив-мусор не перезаписан');
+});
+
+test('№19: валидный журнал продолжает пополняться как раньше', () => {
+  const app = loadApp();
+  app.sandbox.localStorage.setItem(QAZA_LOG_KEY, JSON.stringify({
+    version: 1,
+    since: '2026-01-01',
+    entries: [{ date: '2026-01-01', namaz: 'fajr', source: 'done' }],
+  }));
+
+  assert.equal(app.context.appendQazaLog('zuhr', '2026-12-19', 'done'), true);
+  const log = JSON.parse(app.sandbox.localStorage.getItem(QAZA_LOG_KEY));
+  assert.equal(log.entries.length, 2);
+  assert.equal(log.since, '2026-01-01', 'since сохраняется');
+});
+
+test('№19: ключа нет — журнал заводится с нуля (первый запуск)', () => {
+  const app = loadApp();
+  assert.equal(app.context.appendQazaLog('fajr', '2026-12-19', 'done'), true);
+  const log = JSON.parse(app.sandbox.localStorage.getItem(QAZA_LOG_KEY));
+  assert.deepEqual(log, {
+    version: 1,
+    since: '2026-12-19',
+    entries: [{ date: '2026-12-19', namaz: 'fajr', source: 'done' }],
+  });
+});
