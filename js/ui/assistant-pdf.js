@@ -438,14 +438,23 @@ export async function parsePdf(file, refreshControls) {
   pdfPageImages = null;
   if (refreshControls) refreshControls();
   setPdfIndicator('Читаю ' + file.name + '…');
+  // Документ переживает try: любая ошибка после getDocument (чтение страницы,
+  // рендер скана) обязана доводить его до destroy() в finally — иначе pdf.js
+  // держит воркер и буферы до конца жизни страницы (§103).
+  let doc = null;
+  let docDestroyed = false;
   try {
     // Динамический import: pdf.js нужен только при выборе файла, старт
     // PWA и офлайн-режим он не утяжеляет. Файл локальный и same-origin —
     // воркер стартует прямым путём, без blob-обёртки
-    const pdfjs = await import(vendorPdfUrl('pdf.min.mjs'));
+    // Хук для node-тестов (tests/assistant.test.mjs, №103): в браузере
+    // globalThis.__importPdf не существует, и работает обычный dynamic import.
+    const pdfjs = globalThis.__importPdf
+      ? await globalThis.__importPdf()
+      : await import(vendorPdfUrl('pdf.min.mjs'));
     pdfjs.GlobalWorkerOptions.workerSrc = vendorPdfUrl('pdf.worker.min.mjs');
     const data = await file.arrayBuffer();
-    const doc = await pdfjs.getDocument({ data: data }).promise;
+    doc = await pdfjs.getDocument({ data: data }).promise;
     const buffer = [];
     const charsUsed = { value: 0 };
     let pages = 0;
@@ -489,7 +498,6 @@ export async function parsePdf(file, refreshControls) {
         + 'уходят в Vision как изображения');
       setPdfIndicator('Готовлю страницы скана ' + file.name + '…');
       const scanImages = await renderPdfScanPages(doc, docPages, file.name);
-      await doc.destroy();
       if (scanImages.length) {
         // pdfContext сознательно не создаётся: добытый со скана текст —
         // артефакты (номера страниц, колонтитулы), в промпте он был бы мусором
@@ -507,7 +515,6 @@ export async function parsePdf(file, refreshControls) {
       return;
     }
 
-    await doc.destroy();
     // Пустой текст сюда больше не доходит: старый путь «В PDF не найдено
     // текста» заменён скан-фолбэком выше — pdfHasTextLayer отфильтровал
     // и пустоту, и документы из одних номеров страниц
@@ -538,6 +545,17 @@ export async function parsePdf(file, refreshControls) {
     resetPdfContext();
     showErrorToast('Не удалось прочитать PDF: ' + (e && e.message ? e.message : 'ошибка'));
   } finally {
+    // Гарантированный путь освобождения (§103): успех, ошибка чтения и ошибка
+    // рендера скана — destroy() вызывается ровно один раз, даже если сам
+    // destroy() падает: pdfParsing и refreshControls отрабатывают в любом случае.
+    if (doc && !docDestroyed) {
+      docDestroyed = true;
+      try {
+        await doc.destroy();
+      } catch (destroyError) {
+        console.error('[assistant] doc.destroy() не сработал:', destroyError);
+      }
+    }
     pdfParsing = false;
     if (refreshControls) refreshControls();
   }

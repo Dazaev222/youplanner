@@ -1444,3 +1444,99 @@ test('onAssistantKeyDelete: ключа нет — объяснение вмес�
   assert.equal(els['toast'].textContent, '',
     '«Ключ удалён» без ключа — ложь, тоста быть не должно');
 });
+
+/* --- №103: doc.destroy() гарантированно вызывается на всех путях ------------- */
+
+// Старый parsePdf вызывал destroy() только на двух успешных ветках: ошибка
+// чтения страницы (getPage/getTextContent) или рендера скана оставляла
+// документ открытым — pdf.js держал воркер и буферы до конца жизни страницы.
+// Теперь документ уничтожается в finally ровно один раз.
+//
+// Модуль — чистый ESM (как assistant-view.js в assistant-vision.test.mjs):
+// pdf.js подменяется через хук globalThis.__importPdf, DOM — минимальным
+// стабом (getElementById -> null: индикатор и тосты тихо пропускаются).
+
+const pdfModule = await import('../js/ui/assistant-pdf.js');
+
+function fakePdfDoc(options) {
+  const opts = options || {};
+  const doc = {
+    numPages: opts.numPages || 1,
+    destroyed: 0,
+    getPage() {
+      if (opts.getPageError) return Promise.reject(new Error('getPage взорвался'));
+      return Promise.resolve({
+        getTextContent() {
+          if (opts.textError) return Promise.reject(new Error('getTextContent взорвался'));
+          return Promise.resolve({ items: [{ str: opts.text || 'текст', hasEOL: true }] });
+        },
+        cleanup() {},
+        render() { return { promise: Promise.resolve() }; },
+        getViewport() { return { width: 100, height: 100 }; },
+      });
+    },
+    destroy() {
+      doc.destroyed += 1;
+      if (opts.destroyError) throw new Error('destroy взорвался');
+      return Promise.resolve();
+    },
+  };
+  return doc;
+}
+
+function withPdfStubs(doc, fn) {
+  const hadDocument = Object.prototype.hasOwnProperty.call(globalThis, 'document');
+  const prevDocument = globalThis.document;
+  const prevHook = globalThis.__importPdf;
+  globalThis.document = { baseURI: 'https://example.test/', getElementById: () => null };
+  globalThis.__importPdf = () => Promise.resolve({
+    GlobalWorkerOptions: {},
+    getDocument() { return { promise: Promise.resolve(doc) }; },
+  });
+  return Promise.resolve()
+    .then(fn)
+    .finally(() => {
+      // resetPdfContext() трогает document (индикатор), поэтому сначала он,
+      // и только потом снимаем стаб DOM.
+      pdfModule.resetPdfContext();
+      if (hadDocument) globalThis.document = prevDocument;
+      else delete globalThis.document;
+      if (prevHook === undefined) delete globalThis.__importPdf;
+      else globalThis.__importPdf = prevHook;
+    });
+}
+
+function pdfTestFile(name) {
+  return { name: name, arrayBuffer: () => Promise.resolve(new ArrayBuffer(4)) };
+}
+
+test('№103: ошибка чтения страницы не оставляет документ открытым', async () => {
+  const doc = fakePdfDoc({ textError: true });
+  await withPdfStubs(doc, async () => {
+    await pdfModule.parsePdf(pdfTestFile('битый.pdf'));
+  });
+  assert.equal(doc.destroyed, 1, 'destroy() не вызван после ошибки чтения страницы');
+});
+
+test('№103: успешный текстовый путь уничтожает документ ровно один раз', async () => {
+  const longText = 'осмысленный текст страницы с достаточной длиной для текстового слоя';
+  const doc = fakePdfDoc({ text: longText });
+  await withPdfStubs(doc, async () => {
+    await pdfModule.parsePdf(pdfTestFile('текст.pdf'));
+    assert.ok(pdfModule.getPdfContext(), 'текстовый контекст сохранён');
+  });
+  assert.equal(doc.destroyed, 1, 'destroy() должен вызываться ровно один раз');
+});
+
+test('№103: падающий destroy() не ломает сброс флага разбора', async () => {
+  const longText = 'осмысленный текст страницы с достаточной длиной для текстового слоя';
+  const doc = fakePdfDoc({ text: longText, destroyError: true });
+  let refreshed = 0;
+  await withPdfStubs(doc, async () => {
+    await pdfModule.parsePdf(pdfTestFile('текст.pdf'), () => { refreshed += 1; });
+  });
+  assert.equal(doc.destroyed, 1, 'destroy() попытались вызвать');
+  assert.equal(pdfModule.isPdfParsing(), false,
+    'pdfParsing должен сняться даже если destroy() упал');
+  assert.ok(refreshed > 0, 'refreshControls должен отработать в finally');
+});
