@@ -211,7 +211,8 @@ export function initMobileDayPage() {
 // активная кнопка показывает текущую половину
 export function updateMobileTabs() {
   const box = document.getElementById('mobile-day-tabs');
-  if (box) box.hidden = !isMobileView();
+  const main = document.getElementById('main');
+  if (box) box.hidden = !isMobileView() || Boolean(main && main.hidden);
 
   const tab1 = document.getElementById('day-tab-1');
   const tab2 = document.getElementById('day-tab-2');
@@ -221,9 +222,12 @@ export function updateMobileTabs() {
 // Единая точка перерисовки главного экрана: выбирает между карточками дня
 // и таблицей недели и приводит видимость блоков в соответствие режиму
 export function renderMainView() {
+  // Рендер бывает вызван и из Настроек: видимость главной задаёт роутер.
+  const main = document.getElementById('main');
+  const mainActive = !main || !main.hidden;
   const switchBox = document.getElementById('main-view-switch');
   if (switchBox) {
-    switchBox.hidden = !isMobileView();
+    switchBox.hidden = !mainActive || !isMobileView();
     switchBox.querySelectorAll('.view-switch-btn').forEach(function (btn) {
       btn.classList.toggle('is-active', btn.getAttribute('data-view') === ui.mainView);
     });
@@ -248,16 +252,16 @@ export function renderMainView() {
   }
 
   if (isMainDayView()) {
-    if (dayBox) dayBox.hidden = false;
+    if (dayBox) dayBox.hidden = !mainActive;
     if (tabs) tabs.hidden = true;
     if (weekNav) weekNav.hidden = true;
     if (table) table.hidden = true;
     renderDayCards();
   } else {
     if (dayBox) dayBox.hidden = true;
-    if (tabs) tabs.hidden = !isMobileView();
-    if (weekNav) weekNav.hidden = false;
-    if (table) table.hidden = false;
+    if (tabs) tabs.hidden = !mainActive || !isMobileView();
+    if (weekNav) weekNav.hidden = !mainActive;
+    if (table) table.hidden = !mainActive;
     renderTable();
   }
 }

@@ -80,7 +80,8 @@ export function bindSyncDataEvents(ctx) {
   // состояния: именно его владелец переносит в database.rules.json.
   const ownerSignInBtn = document.getElementById('settings-owner-signin');
   if (ownerSignInBtn) {
-    ownerSignInBtn.addEventListener('click', function () {
+    function signInOwner() {
+      if (ownerSignInBtn.disabled) return;
       const email = document.getElementById('settings-owner-email');
       const password = document.getElementById('settings-owner-password');
       ownerSignInBtn.disabled = true;
@@ -105,6 +106,16 @@ export function bindSyncDataEvents(ctx) {
         .finally(function () {
           ownerSignInBtn.disabled = false;
         });
+    }
+    ownerSignInBtn.addEventListener('click', signInOwner);
+    ['settings-owner-email', 'settings-owner-password'].forEach(function (id) {
+      const input = document.getElementById(id);
+      if (!input) return;
+      input.addEventListener('keydown', function (event) {
+        if (event.key !== 'Enter' || event.isComposing) return;
+        event.preventDefault();
+        signInOwner();
+      });
     });
   }
 
@@ -125,6 +136,14 @@ export function bindSyncDataEvents(ctx) {
   // change — на input только переставляем переменную), сброс с подтверждением
   const bgFile = document.getElementById('settings-bg-file');
   if (bgFile) bgFile.addEventListener('change', onBgFilePick);
+  const bgUpload = document.querySelector('.settings-bg-upload[for="settings-bg-file"]');
+  if (bgUpload && bgFile) {
+    bgUpload.addEventListener('keydown', function (event) {
+      if (event.isComposing || (event.key !== 'Enter' && event.key !== ' ')) return;
+      event.preventDefault();
+      bgFile.click();
+    });
+  }
   const bgDim = document.getElementById('settings-bg-dim');
   if (bgDim) {
     bgDim.addEventListener('input', onBgDimInput);

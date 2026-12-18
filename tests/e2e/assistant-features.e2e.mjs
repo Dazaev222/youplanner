@@ -236,7 +236,8 @@ async function main() {
 
     // Вводим ключ и сохраняем — модалка закрывается
     await page.fill('#assistant-key-input', 'e2e-key-tabs');
-    await page.click('#assistant-key-save');
+    await page.focus('#assistant-key-input');
+    await page.keyboard.press('Enter');
     await page.waitForFunction(
       () => document.getElementById('assistant-key-modal').hidden === true,
       null, { timeout: 5000 });
@@ -469,11 +470,10 @@ async function main() {
     await context.close();
   });
 
-  // ── 6. БАГ ПРОДУКТА: ключ с кириллицей — «Нет связи» при исправной сети ─
-  // Тест ПАДАЕТ намеренно, пока не исправлен postAssistantChat
-  // (js/ui/assistant-media.js): 'Bearer ' + apiKey кладёт кириллицу в
-  // заголовок, fetch бросает TypeError ещё до запроса, catch трактует его
-  // как сетевой сбой — пользователь видит «Нет связи…», хотя сеть в порядке.
+  // ── 6. Ключ с кириллицей: запрос уходит в API, а не «Нет связи» ──────
+  // Регрессия postAssistantChat (js/ui/assistant-media.js): 'Bearer ' +
+  // apiKey с не-ISO-8859-1 символами ронял fetch ещё до запроса, и catch
+  // показывал сетевое «Нет связи» при исправной сети.
   await step('6. Ключ с кириллицей (аудит): запрос уходит в API, а не «Нет связи»', async () => {
     const { context, page, api } = await newPage(browser, {
       initScript: () => {

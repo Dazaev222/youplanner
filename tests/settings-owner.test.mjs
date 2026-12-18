@@ -21,7 +21,10 @@ function makeNode() {
   return {
     hidden: false, disabled: false, textContent: '', value: '', type: '',
     handlers: {},
-    addEventListener(type, fn) { this.handlers[type] = fn; },
+    addEventListener(type, fn) {
+      if (type === 'click') this.handlers.click = fn;
+      else this.handlers[type] = fn;
+    },
   };
 }
 
@@ -81,6 +84,24 @@ test('вход из Настроек: UID показан, поля скрыты,
     'кнопка «Войти» не вернулась в finally');
   assert.equal(app.sandbox.localStorage.getItem(AUTH_REFRESH_KEY), 'r-owner',
     'вход не сохранил refresh-токен');
+});
+
+test('Enter в email или пароле входит ровно один раз, IME Enter игнорируется', async () => {
+  const fetcher = always(LOGIN_OK);
+  const app = loadApp({ fetchImpl: fetcher });
+  app.context.setFirebaseApiKey(KEY);
+  const nodes = stubSettingsDom(app, OWNER_IDS);
+  app.context.bindEvents();
+
+  nodes['settings-owner-email'].value = 'owner@example.com';
+  nodes['settings-owner-password'].value = 'secret-pw';
+  nodes['settings-owner-email'].handlers.keydown({ key: 'Enter', isComposing: true, preventDefault() {} });
+  assert.equal(fetcher.calls.length, 0, 'IME Enter отправил вход');
+
+  nodes['settings-owner-password'].handlers.keydown({ key: 'Enter', isComposing: false, preventDefault() {} });
+  await new Promise(setImmediate);
+  assert.equal(fetcher.calls.length, 1, 'Enter отправил вход не один раз');
+  assert.match(nodes['settings-owner-status'].textContent, /UID-1234/);
 });
 
 test('выход из Настроек: анонимный режим вернулся, сессия стёрта', async () => {

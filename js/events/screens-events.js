@@ -96,6 +96,16 @@ export function bindScreensEvents() {
   const assistantKeySave = document.getElementById('assistant-key-save');
   if (assistantKeySave) assistantKeySave.addEventListener('click', onAssistantKeySave);
 
+  const assistantKeyInput = document.getElementById('assistant-key-input');
+  if (assistantKeyInput) {
+    assistantKeyInput.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter' && !event.isComposing) {
+        event.preventDefault();
+        onAssistantKeySave();
+      }
+    });
+  }
+
   const assistantKeyCancel = document.getElementById('assistant-key-cancel');
   if (assistantKeyCancel) assistantKeyCancel.addEventListener('click', onAssistantKeyCancel);
 
@@ -146,6 +156,20 @@ export function bindScreensEvents() {
   if (assistantImageIndicator) {
     assistantImageIndicator.addEventListener('click', onAssistantImageClear);
   }
+
+  [
+    ['assistant-pdf-btn', 'assistant-pdf-input'],
+    ['assistant-image-btn', 'assistant-image-input'],
+  ].forEach(function (ids) {
+    const button = document.getElementById(ids[0]);
+    const input = document.getElementById(ids[1]);
+    if (!button || !input) return;
+    button.addEventListener('keydown', function (event) {
+      if (event.isComposing || (event.key !== 'Enter' && event.key !== ' ')) return;
+      event.preventDefault();
+      input.click();
+    });
+  });
 
   const qazaUndoButton = document.getElementById('qaza-undo');
   if (qazaUndoButton) qazaUndoButton.addEventListener('click', onQazaUndo);

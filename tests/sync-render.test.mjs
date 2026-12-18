@@ -478,6 +478,35 @@ test('sync:applied на экране каза перерисовывает ег�
 
 // ── (в) Броня: сбой точечного пути откатывает к полному рендеру ─────────────
 
+test('renderMainView не показывает навигацию главного вне главного экрана', () => {
+  const t = setup();
+  const main = t.app.sandbox.document.createElement('section');
+  t.app.sandbox.document._byId.set('main', main);
+  t.run("applyScreen('settings', 'main')");
+  assert.equal(main.hidden, true);
+
+  t.run('renderMainView()');
+  const doc = t.app.sandbox.document;
+  assert.equal(doc.getElementById('week-nav').hidden, true,
+    'недельная навигация появилась в Настройках');
+  assert.equal(doc.getElementById('main-view-switch').hidden, true,
+    'переключатель День/Неделя появился в Настройках');
+});
+
+test('renderMainView не показывает мобильные полосы недели вне главного экрана', () => {
+  const t = setup();
+  t.app.sandbox.window.matchMedia = () => ({ matches: true });
+  const main = t.app.sandbox.document.createElement('section');
+  t.app.sandbox.document._byId.set('main', main);
+  t.run("ui.mainView = 'week'; applyScreen('assistant', 'main'); renderMainView()");
+
+  const doc = t.app.sandbox.document;
+  assert.equal(doc.getElementById('week-nav').hidden, true);
+  assert.equal(doc.getElementById('main-view-switch').hidden, true);
+  assert.equal(doc.getElementById('mobile-day-tabs').hidden, true,
+    'полосы половин недели появились в Ассистенте');
+});
+
 test('исключение в точечном пути откатывает экран к полному рендеру и видно в консоли', () => {
   const t = setup();
   const dates = t.dates;

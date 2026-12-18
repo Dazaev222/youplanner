@@ -65,6 +65,8 @@
   position: fixed !important;
   bottom: 0;
   left: 0;
+  top: auto;
+  transform: none;
   width: 100%;
   background: var(--surface-card);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
