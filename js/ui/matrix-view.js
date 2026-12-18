@@ -2730,7 +2730,21 @@ export function addTask(quadrantId, fields) {
 export function toggleDone(taskId) {
   const result = completeOccurrence(tasks, taskId, today());
   if (result.status === 'noop') return reopenDone(taskId);
-  if (!result.ok) return false;
+  if (!result.ok) {
+    // Отказ обязан назвать причину: молчаливый false на клик по галочке
+    // читается как «задача сломалась». Данные при этом НЕ меняются —
+    // completeOccurrence вернул исходный список, записывать нечего.
+    if (result.status === 'unsupported') {
+      showErrorToast('Не удалось отметить: расписание этой задачи записано в неподдерживаемом формате и не пересчитывается');
+    } else if (result.status === 'duplicate-occurrence') {
+      showErrorToast('Не удалось отметить: следующий экземпляр этой повторяющейся задачи уже есть в списке');
+    } else if (result.status === 'archived') {
+      showErrorToast('Не удалось отметить: задача в архиве — сначала верните её из архива');
+    } else if (result.status === 'missing') {
+      showErrorToast('Не удалось отметить: задача уже удалена из списка');
+    }
+    return false;
+  }
   if (!commitTasks(result.tasks)) return false;
   if (result.status === 'recurring') {
     showToast('Выполнено — следующий уже в списке');

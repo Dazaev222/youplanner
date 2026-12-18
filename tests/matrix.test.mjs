@@ -642,6 +642,77 @@ test('отказ записи откатывает список: ни одна �
     'при успешной записи об ошибке говорить не с чего');
 });
 
+// №60: клик по галочке при отказе completeOccurrence молчал — причина не
+// называлась. Отказ обязан объяснить, почему задача не отмечена, и не менять
+// данные (completeOccurrence возвращает исходный список — записывать нечего).
+
+test('№60: неподдерживаемое расписание — клик по галочке называет причину, данные целы', (t) => {
+  const app = loadApp();
+  const dom = installMatrixDom(app);
+  const exotic = { version: 2, someFutureField: { deep: [1, 2] } };
+  app.context.saveTasks([task(app.context, { id: 'u', title: 'Из будущей версии', schedule: exotic })]);
+  app.context.renderMatrixView();
+  const before = plain(app.context.matrixDebugState().tasks);
+
+  assert.equal(app.context.toggleDone('u'), false, 'отметка не состоялась');
+  assert.equal(dom.toast.hidden, false, 'тост обязан быть виден');
+  assert.match(dom.toast.textContent, /Не удалось отметить/, 'причина молчит');
+  assert.match(dom.toast.textContent, /неподдерживаемом формате/);
+  assert.deepEqual(plain(app.context.matrixDebugState().tasks), before,
+    'состояние задачи изменилось при отказе');
+  assert.equal(app.context.loadTasks()[0].done, false, 'и в хранилище отметки нет');
+});
+
+test('№60: дублирующееся вхождение — клик по галочке называет причину, данные целы', (t) => {
+  const app = loadApp();
+  const dom = installMatrixDom(app);
+  // Повторяющаяся задача, у которой следующий экземпляр (series+index) уже
+  // есть в списке: completeOccurrence вернёт 'duplicate-occurrence'.
+  const base = task(app.context, {
+    id: 'r1', title: 'Повторяшка', priority: 3, due: iso(0),
+    schedule: {
+      version: 1,
+      allDay: true,
+      startDate: iso(0),
+      endDate: iso(0),
+      startTime: null,
+      endTime: null,
+      reminders: [],
+      repeat: { unit: 'day', interval: 1, weekdays: [], ends: { type: 'never' } },
+      series: {
+        id: 's-dup', index: 1, anchorDate: iso(0),
+        anchorDay: new Date(2026, 10, 3).getDay(), anchorMonth: 11,
+      },
+    },
+  });
+  const next = task(app.context, {
+    id: 'r2', title: 'Повторяшка', priority: 3, due: iso(1),
+    schedule: {
+      version: 1,
+      allDay: true,
+      startDate: iso(1),
+      endDate: iso(1),
+      startTime: null,
+      endTime: null,
+      reminders: [],
+      repeat: { unit: 'day', interval: 1, weekdays: [], ends: { type: 'never' } },
+      series: {
+        id: 's-dup', index: 2, anchorDate: iso(0),
+        anchorDay: new Date(2026, 10, 3).getDay(), anchorMonth: 11,
+      },
+    },
+  });
+  app.context.saveTasks([base, next]);
+  app.context.renderMatrixView();
+  const before = plain(app.context.matrixDebugState().tasks);
+
+  assert.equal(app.context.toggleDone('r1'), false, 'отметка не состоялась');
+  assert.equal(dom.toast.hidden, false, 'тост обязан быть виден');
+  assert.match(dom.toast.textContent, /Не удалось отметить/, 'причина молчит');
+  assert.match(dom.toast.textContent, /уже есть в списке/);
+  assert.deepEqual(plain(app.context.matrixDebugState().tasks), before,
+    'состояние задачи изменилось при отказе');
+});
 /* --- Плашка о локальности раздела ----------------------------------------- */
 
 // Матрица живёт только на устройстве (ключ не входит в снимок синхронизации).
