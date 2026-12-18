@@ -1484,14 +1484,56 @@ function fakePdfDoc(options) {
   return doc;
 }
 
+// Canvas для скан-ветки: toBlob сразу отдаёт Blob, и лестница форматов
+// compressImage останавливается на первом кандидате, влезшем в потолок.
+// Настоящий растр тесту не нужен — проверяется не картинка, а состояние
+// контекста после разбора.
+function fakeScanCanvas() {
+  return {
+    width: 0,
+    height: 0,
+    getContext() { return { drawImage() {} }; },
+    toBlob(cb, type) {
+      cb(new Blob([new Uint8Array([137, 80, 78, 71])], { type: type || 'image/png' }));
+    },
+  };
+}
+
+// FileReader скан-ветке нужен в blobToDataURL: результат — заведомо валидный
+// dataURL, содержимое base64 тест не читает.
+function FakeFileReader() {
+  const reader = this;
+  reader.readAsDataURL = function (blob) {
+    reader.result = 'data:' + (blob && blob.type ? blob.type : 'image/png') + ';base64,AAAA';
+    Promise.resolve().then(function () { if (reader.onload) reader.onload(); });
+  };
+}
+
+// doc — один документ или очередь документов: несколько parsePdf подряд
+// (№51: текстовый файл, затем скан) берут следующий из массива.
 function withPdfStubs(doc, fn) {
   const hadDocument = Object.prototype.hasOwnProperty.call(globalThis, 'document');
   const prevDocument = globalThis.document;
   const prevHook = globalThis.__importPdf;
-  globalThis.document = { baseURI: 'https://example.test/', getElementById: () => null };
+  const prevBitmap = globalThis.createImageBitmap;
+  const prevReader = globalThis.FileReader;
+  const docs = Array.isArray(doc) ? doc.slice() : null;
+  globalThis.document = {
+    baseURI: 'https://example.test/',
+    getElementById: () => null,
+    createElement: (tag) => (tag === 'canvas' ? fakeScanCanvas() : {}),
+  };
+  // compressImage декодирует PNG-кадр через createImageBitmap; размеры не
+  // важны — масштаб укладывается в потолок без апскейла.
+  globalThis.createImageBitmap = () => Promise.resolve({
+    width: 100, height: 100, close() {},
+  });
+  globalThis.FileReader = FakeFileReader;
   globalThis.__importPdf = () => Promise.resolve({
     GlobalWorkerOptions: {},
-    getDocument() { return { promise: Promise.resolve(doc) }; },
+    getDocument() {
+      return { promise: Promise.resolve(docs ? docs.shift() : doc) };
+    },
   });
   return Promise.resolve()
     .then(fn)
@@ -1503,6 +1545,10 @@ function withPdfStubs(doc, fn) {
       else delete globalThis.document;
       if (prevHook === undefined) delete globalThis.__importPdf;
       else globalThis.__importPdf = prevHook;
+      if (prevBitmap === undefined) delete globalThis.createImageBitmap;
+      else globalThis.createImageBitmap = prevBitmap;
+      if (prevReader === undefined) delete globalThis.FileReader;
+      else globalThis.FileReader = prevReader;
     });
 }
 
@@ -1539,4 +1585,33 @@ test('№103: падающий destroy() не ломает сброс флага
   assert.equal(pdfModule.isPdfParsing(), false,
     'pdfParsing должен сняться даже если destroy() упал');
   assert.ok(refreshed > 0, 'refreshControls должен отработать в finally');
+});
+
+/* --- №51: переход «текстовый PDF → скан» не тащит прежний текст ------------- */
+
+// parsePdf сбрасывал перед новым файлом только страницы-сканы (pdfPageImages),
+// а текст прежнего PDF (pdfContext) оставался. После выбора текстового файла
+// и следом скана ассистент отправлял в запрос старый текст ВМЕСТЕ с
+// изображениями нового документа: модель отвечала по чужому файлу.
+// Теперь новый файл заменяет вложение целиком — контекст сбрасывается до
+// разбора, и скан-ветка (pdfContext не создаёт) не наследует чужой текст.
+
+test('№51: скан после текстового PDF не оставляет прежний текст', async () => {
+  const longText = 'осмысленный текст страницы с достаточной длиной для текстового слоя';
+  // Скан: getTextContent отдаёт одинокий номер страницы — pdfHasTextLayer
+  // признаёт файл сканом, и он уходит в рендер страниц.
+  const textDoc = fakePdfDoc({ text: longText });
+  const scanDoc = fakePdfDoc({ text: '1' });
+  await withPdfStubs([textDoc, scanDoc], async () => {
+    await pdfModule.parsePdf(pdfTestFile('текст.pdf'));
+    assert.ok(pdfModule.getPdfContext(), 'предусловие: текстовый PDF прочитан');
+
+    await pdfModule.parsePdf(pdfTestFile('скан.pdf'));
+    assert.equal(pdfModule.getPdfContext(), null,
+      'текст прежнего PDF пережил переход на скан и уйдёт в запрос вместе с картинками');
+    const images = pdfModule.getPdfPageImages();
+    assert.ok(images && images.length === 1, 'страницы скана не прикрепились');
+    assert.match(images[0].name, /скан\.pdf/,
+      'вложение осталось от прежнего файла');
+  });
 });
