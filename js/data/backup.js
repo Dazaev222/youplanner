@@ -8,8 +8,9 @@ import { MATRIX_STORAGE_KEY } from './matrix.js';
 import { QAZA_LOG_KEY, QAZA_STORAGE_KEY, loadQaza, loadQazaLog, validQazaLogDate, validQazaLogEntries } from './qaza.js';
 import { invalidateRecordsCache, loadRecords } from './records.js';
 import { loadSchedule } from './schedule.js';
-import { SLEEP_KEY, SLEEP_MAX_MINUTES, loadSleep, sleepDurationMinutes, sleepTimeMinutes, validSleepHistory } from './sleep.js';
+import { SLEEP_KEY, loadSleep, validSleepHistory } from './sleep.js';
 import { SECTION_WRITE_TS_KEY, STORAGE_KEYS, loadPlannerEnvelope, sectionWriteTsJson } from './storage.js';
+import { validCloudSleep } from '../sync/core.js';
 import { normalizePlannerV1 } from '../sync/merge.js';
 import { planPlannerApply } from '../sync/sync.js';
 import { SYNC_PENDING_KEY, loadSyncPending, hasData, validCloudArchive, validCloudRecords, validCloudSchedule } from '../sync/core.js';
@@ -147,58 +148,14 @@ export function parseBackup(text) {
   // Раздел sleep необязателен, но если он есть — проверяется целиком:
   // не объект, bed или wake не в виде 'HH:MM' и fall не целое 0…120
   // роняют разбор. Так битая запись о сне не подменит рабочую (§5).
-  if (data.sleep !== undefined &&
-      (!data.sleep || typeof data.sleep !== 'object' ||
-       Array.isArray(data.sleep))) return null;
-  if (data.sleep) {
-    // Время проверяется тем же разбором, что и при чтении ключа: он один
-    // знает и про тип, и про часы 0…23, и про минуты 0…59. Своя регулярка
-    // пропускала '25:00' и '99:99' — файл разбирался, а следующий loadSleep()
-    // возвращал null, и заведённая запись пропадала
-    if (sleepTimeMinutes(data.sleep.bed) === null) return null;
-    if (sleepTimeMinutes(data.sleep.wake) === null) return null;
-    if (!Number.isInteger(data.sleep.fall) ||
-        data.sleep.fall < 0 || data.sleep.fall > 120) return null;
-
-    // Пара actualWake/sleepMin есть только у файла версии 2 и моложе: файл
-    // без неё — старая копия, и разбирается как разбирался, а loadSleep()
-    // подставит недостающее целью. Пара есть, но битая — отказ целиком,
-    // иначе loadSleep() на следующем чтении вернул бы null и подменил
-    // заведённую запись пустотой
-    if (data.sleep.actualWake !== undefined || data.sleep.sleepMin !== undefined) {
-      if (sleepTimeMinutes(data.sleep.actualWake) === null) return null;
-      if (!Number.isInteger(data.sleep.sleepMin) ||
-          data.sleep.sleepMin < 0 || data.sleep.sleepMin >= SLEEP_MAX_MINUTES) return null;
-    }
-
-    // Пара realWake/realSleepMin и флаг excluded — версия 4. Файл без них
-    // разбирается как раньше: значения подставляются null, null, false. Файл
-    // с ними проверяется по тем же правилам, что loadSleep: realWake — null
-    // или время суток, realSleepMin — null или целое 0…1439, смешанные
-    // состояния — отказ разбора
-    if (data.sleep.realWake !== undefined || data.sleep.realSleepMin !== undefined) {
-      if (data.sleep.realWake === null && data.sleep.realSleepMin === null) {
-        // Оба null — «встал по плану», допустимо
-      } else if (data.sleep.realWake === null || data.sleep.realSleepMin === null) {
-        return null; // Половина пары — отказ
-      } else {
-        if (sleepTimeMinutes(data.sleep.realWake) === null) return null;
-        if (!Number.isInteger(data.sleep.realSleepMin) ||
-            data.sleep.realSleepMin < 0 ||
-            data.sleep.realSleepMin >= SLEEP_MAX_MINUTES) return null;
-        if (sleepDurationMinutes(data.sleep.bed, data.sleep.fall, data.sleep.realWake) !==
-            data.sleep.realSleepMin) return null;
-      }
-    }
-    if (data.sleep.excluded !== undefined && typeof data.sleep.excluded !== 'boolean') return null;
-
-    // История необязательна, как и у уразы: файл версии 7 её не знает, и он
-    // разбирается как разбирался. История есть, но не массив — отказ целиком:
-    // запись легла бы в ключ, а следующий loadSleep() отбросил бы историю,
-    // и она бы молча пропала. Битые элементы внутри массива разбор, наоборот,
-    // не роняют — они отбрасываются (validSleepHistory, §5)
-    if (data.sleep.history !== undefined && !Array.isArray(data.sleep.history)) return null;
-    if (data.sleep.history) data.sleep.history = validSleepHistory(data.sleep.history);
+  // Раздел sleep необязателен, но если он есть — проверяется тем же валидатором,
+  // что и облачный снимок (validCloudSleep, js/sync/core.js): четыре копии правил
+  // расходились, и файл с history-absent проходил один путь, а снимок — другой (№75).
+  // История чистится после проверки: битая запись внутри массива разбор не
+  // роняет, а молча отбрасывается (§5, validSleepHistory).
+  if (data.sleep !== undefined && !validCloudSleep(data.sleep)) return null;
+  if (data.sleep && data.sleep.history) {
+    data.sleep.history = validSleepHistory(data.sleep.history);
   }
 
   // Раздел archive необязателен; если он есть — проверяется формой

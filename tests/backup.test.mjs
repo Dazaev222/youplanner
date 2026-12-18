@@ -177,3 +177,51 @@ test('квота посреди импорта: откат всех ключей
   assert.equal(app.run('globalThis.__storageError'), 1,
     'о квоте не сообщено через storage:error');
 });
+/* --- №75: импорт и облачная валидация проверяют сон одним валидатором -------- */
+
+// Копии правил расходились: parseBackup требовал history-массив всегда, а
+// validCloudSleep допускал его отсутствие (файл версии 7). После сведения к
+// одному валидатору оба пути принимают и версию 7 без history, и полный
+// набор, и отклоняют битые пары — раньше импорт молча пропускал файл,
+// который облако бы отвергло, и наоборот.
+
+test('№75: файл копии без history (версия 7) проходит импорт', () => {
+  const { context } = loadApp();
+  const backup = defaultBackup();
+  delete backup.sleep.history;
+  delete backup.sleep.actualWake;
+  delete backup.sleep.sleepMin;
+  const data = context.parseBackup(JSON.stringify(backup));
+  assert.ok(data, 'старый файл без history отвергнут импортом');
+  assert.equal(data.sleep.bed, '23:30');
+});
+
+test('№75: импорт и облачный валидатор согласованы на битых записях', () => {
+  const { context } = loadApp();
+  const mutations = [
+    (s) => { s.sleep.actualWake = '25:99'; },
+    (s) => { s.sleep.sleepMin = 1.5; },
+    (s) => { s.sleep.realWake = '06:30'; s.sleep.realSleepMin = null; },
+    (s) => { s.sleep.realSleepMin = 400; },
+    (s) => { s.sleep.bed = '24:00'; },
+    (s) => { s.sleep.fall = 200; },
+    (s) => { s.sleep.excluded = 'да'; },
+    (s) => { s.sleep.history = 'не массив'; },
+  ];
+  for (const mutate of mutations) {
+    const backup = defaultBackup();
+    mutate(backup);
+    const parsed = context.parseBackup(JSON.stringify(backup));
+    const cloud = context.validCloudSleep(backup.sleep);
+    assert.equal(parsed, null, 'импорт принял битую запись: ' + JSON.stringify(backup.sleep));
+    assert.equal(cloud, false, 'облачный валидатор принял битую запись: ' + JSON.stringify(backup.sleep));
+  }
+});
+
+test('№75: валидный сон проходит оба пути', () => {
+  const { context } = loadApp();
+  const backup = defaultBackup();
+  const data = context.parseBackup(JSON.stringify(backup));
+  assert.ok(data, 'валидная копия отвергнута импортом');
+  assert.equal(context.validCloudSleep(data.sleep), true, 'валидный сон отвергнут облаком');
+});

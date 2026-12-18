@@ -247,6 +247,10 @@ export function validCloudSleep(sleep) {
     if (sleepDurationMinutes(sleep.bed, fall, sleep.realWake) !== sleep.realSleepMin) return false;
   }
   if (sleep.excluded !== undefined && typeof sleep.excluded !== 'boolean') return false;
+  // history необязателен: файл копии версии 7 его не знает (№75). Разбор
+  // файла и облачный снимок проверяют один и тот же раздел, поэтому правило
+  // «история есть — она массив» живёт здесь, а не в отдельной копии в backup.js.
+  if (sleep.history === undefined) return true;
   return Array.isArray(sleep.history);
 }
 // Расписание с сервера — один раздел, минимум: объект без массива, у которого
