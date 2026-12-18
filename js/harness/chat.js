@@ -196,8 +196,12 @@ export function createChat({ elements, deps }) {
       (message.role === 'owner' ? 'owner' : 'agent');
     li.textContent = String(message.text || '');
     const time = makeNode('time');
-    time.textContent = message.at
-      ? new Date(message.at).toISOString().replace('T', ' ').slice(0, 16)
+    // Битый createdAt (NaN, мусор из хранилища) не должен ронять отрисовку
+    // ленты: toISOString на Invalid Date бросает RangeError. Нейтральное
+    // значение — пустая метка времени, соседние сообщения рендерятся.
+    const at = message.at ? new Date(message.at) : null;
+    time.textContent = at && !Number.isNaN(at.getTime())
+      ? at.toISOString().replace('T', ' ').slice(0, 16)
       : '';
     const status = makeNode('span');
     status.className = 'harness-message-status';

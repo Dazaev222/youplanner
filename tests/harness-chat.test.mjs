@@ -212,6 +212,23 @@ test('начальная страница ленты — 50 сообщений, 
   assert.equal(h.elements.list.children.length, 120, 'дальше загружать нечего');
 });
 
+// №87: битый createdAt не роняет отрисовку ленты.
+test('битый createdAt: лента рендерится без ошибки, соседние сообщения целы (№87)', () => {
+  const h = makeChat();
+  const items = [
+    { role: 'owner', text: 'первое', at: 1000 },
+    { role: 'agent', text: 'с битым временем', at: 'не-дата' },
+    { role: 'owner', text: 'третье', at: '2026-13-45T99:99' },
+    { role: 'agent', text: 'четвёртое', at: 2000 },
+  ];
+  h.chat.setMessages(items);
+  assert.equal(h.elements.list.children.length, 4, 'лента не дорисовалась');
+  const times = h.elements.list.children.map((li) => li.children[0].textContent);
+  assert.equal(times[0], '1970-01-01 00:00');
+  assert.equal(times[1], '', 'битая дата даёт нейтральную пустую метку');
+  assert.equal(times[2], '', 'невалидная дата не бросает RangeError');
+  assert.equal(times[3], '1970-01-01 00:00');
+});
 /* --- Рост поля ---------------------------------------------------------------- */
 
 test('textarea растёт по scrollHeight до 126px и дальше прокручивается', () => {
