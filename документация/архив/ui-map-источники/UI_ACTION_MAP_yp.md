@@ -1,5 +1,8 @@
 # Карта UI YouPlanner — экраны и интерактивные элементы (черновик аудита, 2026-11-19)
 
+> **АРХИВ.** Исторический черновик аудита; не является действующим описанием
+> интерфейса. Текущее состояние — [СТАТУС](../../СТАТУС.md).
+
 Источник: чтение кода `index.html` (1168 строк), `js/app.js`, `js/ui/router.js`, `js/events/{nav-events,screens-events,sync-data-events}.js`, `js/ui/*.js`, `js/harness/*.js`, `js/harness/diary-ui/*.js`. Метод: `addEventListener`/`onclick`/делегирование найдены grep'ом и чтением; «статус привязки» — проверка в коде, НЕ запуск в браузере (запуск отдельно помечен «прогон»).
 
 Реестр экранов — `js/ui/router.js:21-50` (SCREENS): main, settings, edit-habits, habits-archive, qaza, prayer, prayer-settings, fast, stats, stats-qaza, stats-habits, stats-habit, stats-fast, stats-sleep, sleep, matrix, schedule, schedule-edit, assistant, harness (fullscreen), diary (fullscreen). Переключение — `switchAppView` (`js/app.js:383-447`), рендеры — `ROUTE_RENDER` (`js/app.js:313-372`). Неизвестное имя экрана → главный + console.warn один раз (`app.js:388-394`).
