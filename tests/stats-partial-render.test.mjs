@@ -248,3 +248,76 @@ test('изменение отметки обновляет значение, н�
   assert.equal(cellsAfter.filter((cell) => hasClass(cell, 'is-on')).length, onBefore - 1,
     'снятая отметка погасила ровно одну клетку');
 });
+
+/* --- №120: пустая и нулевая серии показывают пояснение ---------------------- */
+
+//installStatsDom №120: расширяем набор узлов графика каза/привычки
+function installStatsDom120(app, ids) {
+  const byId = {};
+  const doc = app.sandbox.document;
+  doc.createElement = (tag) => makeNode(tag, doc);
+  doc.createElementNS = (ns, tag) => makeNode(tag, doc);
+  doc.getElementById = (id) => byId[id] || null;
+  doc.querySelector = () => null;
+  doc.querySelectorAll = () => [];
+
+  const boxes = {};
+  for (const id of ids) {
+    const box = makeNode('div', doc);
+    box.id = id;
+    byId[id] = box;
+    boxes[id] = box;
+  }
+  doc.body = makeNode('body', doc);
+  return boxes;
+}
+
+test('№120: нулевая серия графика каза показывает пояснение вместо пустоты', () => {
+  const app = loadApp();
+  const boxes = installStatsDom120(app, [
+    'stats-qaza-summary', 'stats-qaza-chart', 'stats-qaza-empty-note',
+    'stats-qaza-period',
+  ]);
+  // хранилище чистое: ни записей, ни журнала — серия из нулей
+  app.context.renderStatsQazaView();
+
+  const note = boxes['stats-qaza-empty-note'];
+  assert.equal(note.hidden, false, 'при нулевой серии пояснение должно появляться');
+  assert.ok(note.textContent.length > 0, 'пояснение не должно быть пустым');
+  assert.equal(boxes['stats-qaza-chart'].querySelector('svg'), null,
+    'пустая серия не рисует столбики');
+});
+
+test('№120: серия с данными убирает пояснение', () => {
+  const app = loadApp();
+  const boxes = installStatsDom120(app, [
+    'stats-qaza-summary', 'stats-qaza-chart', 'stats-qaza-empty-note',
+    'stats-qaza-period',
+  ]);
+  const today = new Date();
+  const iso = app.context.toISODate(today);
+  app.context.setRecord(iso, 'h6', 2);
+  app.context.touchRecordsVersion();
+
+  app.context.renderStatsQazaView();
+  assert.equal(boxes['stats-qaza-empty-note'].hidden, true,
+    'при непустой серии пояснение не нужно');
+  assert.ok(boxes['stats-qaza-chart'].querySelector('svg'),
+    'график с данными построен');
+});
+
+test('№120: карточка привычки без отметок за период показывает пояснение', () => {
+  const app = loadApp();
+  const boxes = installStatsDom120(app, [
+    'stats-habit-summary', 'stats-habit-chart', 'stats-habit-grid',
+    'stats-habit-empty-note', 'stats-habit-title', 'stats-habit-period',
+  ]);
+  app.sandbox.localStorage.setItem('youplanner.habits',
+    JSON.stringify([{ id: 'h1', name: 'Чтение', type: 'boolean', goal: 1 }]));
+  app.context.setStatsHabitId('h1');
+
+  app.context.renderStatsHabitView();
+  const note = boxes['stats-habit-empty-note'];
+  assert.equal(note.hidden, false, 'нулевая серия привычки обязана поясняться');
+  assert.ok(note.textContent.length > 0, 'пояснение не должно быть пустым');
+});

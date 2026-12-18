@@ -134,7 +134,9 @@ export function renderStatsQazaView() {
   }
 
   const chart = document.getElementById('stats-qaza-chart');
-  if (chart) applyStatsChart(chart, counts.values);
+  const drawn = chart ? applyStatsChart(chart, counts.values) : true;
+  applyStatsEmptyNote(document.getElementById('stats-qaza-empty-note'),
+    drawn, 'За выбранный период каза не отмечались');
 }
 // Категория «Ураза». Источник — растущая история счётчика (§5): интерфейс
 // уразы её только пишет, читает раздел статистики. Счётчика нет — ни цифр,
@@ -262,8 +264,8 @@ export function renderStatsSleepView() {
   ]);
 
   chart.hidden = false;
-  applyStatsChart(chart, values, 'Длительность сна по дням');
-  note.hidden = true;
+  const drawn = applyStatsChart(chart, values, 'Длительность сна по дням');
+  applyStatsEmptyNote(note, drawn, 'За выбранный период записей нет');
 }
 // Выбранная привычка. Живёт только в интерфейсе: список обнуляет её при входе,
 // строка списка ставит своё значение перед показом карточки
@@ -361,7 +363,9 @@ export function renderStatsHabitView() {
   for (let i = 0; i < pairs.length; i++) values.push(pairs[i].value);
 
   const chart = document.getElementById('stats-habit-chart');
-  if (chart) applyStatsChart(chart, values, 'Отметки по дням');
+  const drawn = chart ? applyStatsChart(chart, values, 'Отметки по дням') : true;
+  applyStatsEmptyNote(document.getElementById('stats-habit-empty-note'),
+    drawn, 'За выбранный период отметок нет');
 
   const grid = document.getElementById('stats-habit-grid');
   if (grid) {
@@ -435,18 +439,18 @@ function applyStatsSummary(box, rows) {
 // высокий столбик не должен упираться в верх графика. Подпись — второй
 // параметр: у каза и у привычек она своя, а рисование одно и то же.
 function applyStatsChart(box, values, label) {
-  if (!box) return;
+  if (!box) return false;
   let max = 0;
   for (let i = 0; i < values.length; i++) {
     if (values[i] > max) max = values[i];
   }
   if (max <= 0) {
     box.textContent = '';
-    return;
+    return false;
   }
 
   const doc = box.ownerDocument || document;
-  if (typeof doc.createElementNS !== 'function') return;
+  if (typeof doc.createElementNS !== 'function') return false;
 
   const viewBox = '0 0 ' + values.length + ' 100';
   const aria = label || 'Каза по дням';
@@ -490,6 +494,22 @@ function applyStatsChart(box, values, label) {
     if (typeof extra.remove === 'function') extra.remove();
     else svg.removeChild(extra);
   }
+  return true;
+}
+
+// Пустое состояние графика (§120): раньше applyStatsChart при нулевой серии
+// просто стирала блок, и экран молча показывал пустое место. Тот же класс
+// .stats-empty-note, что у «Уразы» и «Сна»: одна строка текста вместо
+// необъяснимой пустоты. note === null — разметки нет, поведение прежнее.
+function applyStatsEmptyNote(note, drawn, text) {
+  if (!note) return;
+  if (drawn) {
+    note.textContent = '';
+    note.hidden = true;
+    return;
+  }
+  note.textContent = text;
+  note.hidden = false;
 }
 
 // Календарь-сетка: колонка — неделя (понедельник сверху), строка — день
