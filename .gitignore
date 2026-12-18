@@ -19,3 +19,5 @@ _tools/restore-kaza.env
 
 # Firebase CLI cache (firebase deploy)
 .firebase/
+.sharrowkin/
+.vscode/
