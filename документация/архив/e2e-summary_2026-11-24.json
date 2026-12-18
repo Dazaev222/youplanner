@@ -1,0 +1,25 @@
+{
+  "date": "2026-11-24",
+  "scope": "Финальные логи герметичных E2E-наборов YouPlanner; вложенные retry-логи не суммируются повторно.",
+  "suite_count": 11,
+  "passed": 63,
+  "failed": 0,
+  "suites": [
+    {"suite": "assistant-features", "log": "e2e-suite/assistant-features.e2e.log", "passed": 6, "failed": 0},
+    {"suite": "chaos", "log": "e2e-suite/chaos.e2e.log", "passed": 7, "failed": 0},
+    {"suite": "diary-chat", "log": "e2e-suite/diary-chat.e2e.log", "passed": 4, "failed": 0},
+    {"suite": "entities-crud", "log": "e2e-suite/entities-crud.retry3.log", "passed": 7, "failed": 0},
+    {"suite": "habits-archive", "log": "e2e-suite/habits-archive.e2e.log", "passed": 5, "failed": 0},
+    {"suite": "qaza-new-device", "log": "e2e-suite/qaza-new-device.e2e.log", "passed": 2, "failed": 0},
+    {"suite": "readability", "log": "e2e-suite/readability.e2e.log", "passed": 6, "failed": 0},
+    {"suite": "recovery", "log": "e2e-suite/recovery.e2e.log", "passed": 4, "failed": 0},
+    {"suite": "sync-race", "log": "e2e-suite/sync-race.e2e.log", "passed": 9, "failed": 0},
+    {"suite": "ui-regressions", "log": "e2e-suite/ui-regressions.retry.log", "passed": 4, "failed": 0},
+    {"suite": "user-crash", "log": "e2e-suite/user-crash.e2e.log", "passed": 9, "failed": 0}
+  ],
+  "notes": [
+    "Ранние entities-crud и ui-regressions логи содержат прежние падения; они сохранены как доказательства диагностики.",
+    " Chromium и изолированные браузерные контексты; Firebase, Telegram и внешний LLM заменены заглушками.",
+    "Два физических устройства и живое облако не проверялись."
+  ]
+}

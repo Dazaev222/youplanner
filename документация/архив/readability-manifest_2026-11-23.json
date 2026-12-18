@@ -1,0 +1,3335 @@
+{
+  "generatedAt": "2026-11-23T22:04:26.980Z",
+  "mode": "screenshots",
+  "widths": [
+    390,
+    768,
+    1440
+  ],
+  "backgrounds": [
+    {
+      "name": "white",
+      "photo": false,
+      "dim": null
+    },
+    {
+      "name": "photo-dim-0",
+      "photo": true,
+      "dim": 0
+    },
+    {
+      "name": "photo-dim-20",
+      "photo": true,
+      "dim": 20
+    },
+    {
+      "name": "photo-dim-100",
+      "photo": true,
+      "dim": 100
+    }
+  ],
+  "screenCount": 436,
+  "screenshotCount": 436,
+  "screenshots": [
+    "390-white-main.jpg",
+    "390-white-settings.jpg",
+    "390-white-stats.jpg",
+    "390-white-stats-qaza.jpg",
+    "390-white-stats-fast.jpg",
+    "390-white-stats-sleep.jpg",
+    "390-white-stats-habits.jpg",
+    "390-white-stats-habit.jpg",
+    "390-white-qaza.jpg",
+    "390-white-prayer.jpg",
+    "390-white-prayer-settings.jpg",
+    "390-white-fast.jpg",
+    "390-white-sleep.jpg",
+    "390-white-habits-edit.jpg",
+    "390-white-habits-archive.jpg",
+    "390-white-schedule.jpg",
+    "390-white-schedule-edit.jpg",
+    "390-white-assistant.jpg",
+    "390-white-assistant-key-modal.jpg",
+    "390-white-assistant-settings.jpg",
+    "390-white-harness.jpg",
+    "390-white-harness-settings.jpg",
+    "390-white-matrix.jpg",
+    "390-white-matrix-task-sheet.jpg",
+    "390-white-diary-home.jpg",
+    "390-white-diary-relapse-dialog.jpg",
+    "390-white-diary-history.jpg",
+    "390-white-diary-event.jpg",
+    "390-white-diary-event-editor.jpg",
+    "390-white-diary-settings.jpg",
+    "390-white-diary-statistics.jpg",
+    "390-white-diary-triggers.jpg",
+    "390-white-diary-analysis.jpg",
+    "390-white-diary-export.jpg",
+    "390-white-diary-import.jpg",
+    "390-white-toast.jpg",
+    "390-photo-dim-0-main.jpg",
+    "390-photo-dim-0-settings.jpg",
+    "390-photo-dim-0-stats.jpg",
+    "390-photo-dim-0-stats-qaza.jpg",
+    "390-photo-dim-0-stats-fast.jpg",
+    "390-photo-dim-0-stats-sleep.jpg",
+    "390-photo-dim-0-stats-habits.jpg",
+    "390-photo-dim-0-stats-habit.jpg",
+    "390-photo-dim-0-qaza.jpg",
+    "390-photo-dim-0-prayer.jpg",
+    "390-photo-dim-0-prayer-settings.jpg",
+    "390-photo-dim-0-fast.jpg",
+    "390-photo-dim-0-sleep.jpg",
+    "390-photo-dim-0-habits-edit.jpg",
+    "390-photo-dim-0-habits-archive.jpg",
+    "390-photo-dim-0-schedule.jpg",
+    "390-photo-dim-0-schedule-edit.jpg",
+    "390-photo-dim-0-assistant.jpg",
+    "390-photo-dim-0-assistant-key-modal.jpg",
+    "390-photo-dim-0-assistant-settings.jpg",
+    "390-photo-dim-0-harness.jpg",
+    "390-photo-dim-0-harness-settings.jpg",
+    "390-photo-dim-0-matrix.jpg",
+    "390-photo-dim-0-matrix-task-sheet.jpg",
+    "390-photo-dim-0-diary-home.jpg",
+    "390-photo-dim-0-diary-relapse-dialog.jpg",
+    "390-photo-dim-0-diary-history.jpg",
+    "390-photo-dim-0-diary-event.jpg",
+    "390-photo-dim-0-diary-event-editor.jpg",
+    "390-photo-dim-0-diary-settings.jpg",
+    "390-photo-dim-0-diary-statistics.jpg",
+    "390-photo-dim-0-diary-triggers.jpg",
+    "390-photo-dim-0-diary-analysis.jpg",
+    "390-photo-dim-0-diary-export.jpg",
+    "390-photo-dim-0-diary-import.jpg",
+    "390-photo-dim-0-toast.jpg",
+    "390-photo-dim-20-main.jpg",
+    "390-photo-dim-20-settings.jpg",
+    "390-photo-dim-20-stats.jpg",
+    "390-photo-dim-20-stats-qaza.jpg",
+    "390-photo-dim-20-stats-fast.jpg",
+    "390-photo-dim-20-stats-sleep.jpg",
+    "390-photo-dim-20-stats-habits.jpg",
+    "390-photo-dim-20-stats-habit.jpg",
+    "390-photo-dim-20-qaza.jpg",
+    "390-photo-dim-20-prayer.jpg",
+    "390-photo-dim-20-prayer-settings.jpg",
+    "390-photo-dim-20-fast.jpg",
+    "390-photo-dim-20-sleep.jpg",
+    "390-photo-dim-20-habits-edit.jpg",
+    "390-photo-dim-20-habits-archive.jpg",
+    "390-photo-dim-20-schedule.jpg",
+    "390-photo-dim-20-schedule-edit.jpg",
+    "390-photo-dim-20-assistant.jpg",
+    "390-photo-dim-20-assistant-key-modal.jpg",
+    "390-photo-dim-20-assistant-settings.jpg",
+    "390-photo-dim-20-harness.jpg",
+    "390-photo-dim-20-harness-settings.jpg",
+    "390-photo-dim-20-matrix.jpg",
+    "390-photo-dim-20-matrix-task-sheet.jpg",
+    "390-photo-dim-20-diary-home.jpg",
+    "390-photo-dim-20-diary-relapse-dialog.jpg",
+    "390-photo-dim-20-diary-history.jpg",
+    "390-photo-dim-20-diary-event.jpg",
+    "390-photo-dim-20-diary-event-editor.jpg",
+    "390-photo-dim-20-diary-settings.jpg",
+    "390-photo-dim-20-diary-statistics.jpg",
+    "390-photo-dim-20-diary-triggers.jpg",
+    "390-photo-dim-20-diary-analysis.jpg",
+    "390-photo-dim-20-diary-export.jpg",
+    "390-photo-dim-20-diary-import.jpg",
+    "390-photo-dim-20-toast.jpg",
+    "390-photo-dim-100-main.jpg",
+    "390-photo-dim-100-settings.jpg",
+    "390-photo-dim-100-stats.jpg",
+    "390-photo-dim-100-stats-qaza.jpg",
+    "390-photo-dim-100-stats-fast.jpg",
+    "390-photo-dim-100-stats-sleep.jpg",
+    "390-photo-dim-100-stats-habits.jpg",
+    "390-photo-dim-100-stats-habit.jpg",
+    "390-photo-dim-100-qaza.jpg",
+    "390-photo-dim-100-prayer.jpg",
+    "390-photo-dim-100-prayer-settings.jpg",
+    "390-photo-dim-100-fast.jpg",
+    "390-photo-dim-100-sleep.jpg",
+    "390-photo-dim-100-habits-edit.jpg",
+    "390-photo-dim-100-habits-archive.jpg",
+    "390-photo-dim-100-schedule.jpg",
+    "390-photo-dim-100-schedule-edit.jpg",
+    "390-photo-dim-100-assistant.jpg",
+    "390-photo-dim-100-assistant-key-modal.jpg",
+    "390-photo-dim-100-assistant-settings.jpg",
+    "390-photo-dim-100-harness.jpg",
+    "390-photo-dim-100-harness-settings.jpg",
+    "390-photo-dim-100-matrix.jpg",
+    "390-photo-dim-100-matrix-task-sheet.jpg",
+    "390-photo-dim-100-diary-home.jpg",
+    "390-photo-dim-100-diary-relapse-dialog.jpg",
+    "390-photo-dim-100-diary-history.jpg",
+    "390-photo-dim-100-diary-event.jpg",
+    "390-photo-dim-100-diary-event-editor.jpg",
+    "390-photo-dim-100-diary-settings.jpg",
+    "390-photo-dim-100-diary-statistics.jpg",
+    "390-photo-dim-100-diary-triggers.jpg",
+    "390-photo-dim-100-diary-analysis.jpg",
+    "390-photo-dim-100-diary-export.jpg",
+    "390-photo-dim-100-diary-import.jpg",
+    "390-photo-dim-100-toast.jpg",
+    "390-white-diary-first-run.jpg",
+    "768-white-main.jpg",
+    "768-white-settings.jpg",
+    "768-white-stats.jpg",
+    "768-white-stats-qaza.jpg",
+    "768-white-stats-fast.jpg",
+    "768-white-stats-sleep.jpg",
+    "768-white-stats-habits.jpg",
+    "768-white-stats-habit.jpg",
+    "768-white-qaza.jpg",
+    "768-white-prayer.jpg",
+    "768-white-prayer-settings.jpg",
+    "768-white-fast.jpg",
+    "768-white-sleep.jpg",
+    "768-white-habits-edit.jpg",
+    "768-white-habits-archive.jpg",
+    "768-white-schedule.jpg",
+    "768-white-schedule-edit.jpg",
+    "768-white-assistant.jpg",
+    "768-white-assistant-key-modal.jpg",
+    "768-white-assistant-settings.jpg",
+    "768-white-harness.jpg",
+    "768-white-harness-settings.jpg",
+    "768-white-matrix.jpg",
+    "768-white-matrix-task-sheet.jpg",
+    "768-white-diary-home.jpg",
+    "768-white-diary-relapse-dialog.jpg",
+    "768-white-diary-history.jpg",
+    "768-white-diary-event.jpg",
+    "768-white-diary-event-editor.jpg",
+    "768-white-diary-settings.jpg",
+    "768-white-diary-statistics.jpg",
+    "768-white-diary-triggers.jpg",
+    "768-white-diary-analysis.jpg",
+    "768-white-diary-export.jpg",
+    "768-white-diary-import.jpg",
+    "768-white-toast.jpg",
+    "768-photo-dim-0-main.jpg",
+    "768-photo-dim-0-settings.jpg",
+    "768-photo-dim-0-stats.jpg",
+    "768-photo-dim-0-stats-qaza.jpg",
+    "768-photo-dim-0-stats-fast.jpg",
+    "768-photo-dim-0-stats-sleep.jpg",
+    "768-photo-dim-0-stats-habits.jpg",
+    "768-photo-dim-0-stats-habit.jpg",
+    "768-photo-dim-0-qaza.jpg",
+    "768-photo-dim-0-prayer.jpg",
+    "768-photo-dim-0-prayer-settings.jpg",
+    "768-photo-dim-0-fast.jpg",
+    "768-photo-dim-0-sleep.jpg",
+    "768-photo-dim-0-habits-edit.jpg",
+    "768-photo-dim-0-habits-archive.jpg",
+    "768-photo-dim-0-schedule.jpg",
+    "768-photo-dim-0-schedule-edit.jpg",
+    "768-photo-dim-0-assistant.jpg",
+    "768-photo-dim-0-assistant-key-modal.jpg",
+    "768-photo-dim-0-assistant-settings.jpg",
+    "768-photo-dim-0-harness.jpg",
+    "768-photo-dim-0-harness-settings.jpg",
+    "768-photo-dim-0-matrix.jpg",
+    "768-photo-dim-0-matrix-task-sheet.jpg",
+    "768-photo-dim-0-diary-home.jpg",
+    "768-photo-dim-0-diary-relapse-dialog.jpg",
+    "768-photo-dim-0-diary-history.jpg",
+    "768-photo-dim-0-diary-event.jpg",
+    "768-photo-dim-0-diary-event-editor.jpg",
+    "768-photo-dim-0-diary-settings.jpg",
+    "768-photo-dim-0-diary-statistics.jpg",
+    "768-photo-dim-0-diary-triggers.jpg",
+    "768-photo-dim-0-diary-analysis.jpg",
+    "768-photo-dim-0-diary-export.jpg",
+    "768-photo-dim-0-diary-import.jpg",
+    "768-photo-dim-0-toast.jpg",
+    "768-photo-dim-20-main.jpg",
+    "768-photo-dim-20-settings.jpg",
+    "768-photo-dim-20-stats.jpg",
+    "768-photo-dim-20-stats-qaza.jpg",
+    "768-photo-dim-20-stats-fast.jpg",
+    "768-photo-dim-20-stats-sleep.jpg",
+    "768-photo-dim-20-stats-habits.jpg",
+    "768-photo-dim-20-stats-habit.jpg",
+    "768-photo-dim-20-qaza.jpg",
+    "768-photo-dim-20-prayer.jpg",
+    "768-photo-dim-20-prayer-settings.jpg",
+    "768-photo-dim-20-fast.jpg",
+    "768-photo-dim-20-sleep.jpg",
+    "768-photo-dim-20-habits-edit.jpg",
+    "768-photo-dim-20-habits-archive.jpg",
+    "768-photo-dim-20-schedule.jpg",
+    "768-photo-dim-20-schedule-edit.jpg",
+    "768-photo-dim-20-assistant.jpg",
+    "768-photo-dim-20-assistant-key-modal.jpg",
+    "768-photo-dim-20-assistant-settings.jpg",
+    "768-photo-dim-20-harness.jpg",
+    "768-photo-dim-20-harness-settings.jpg",
+    "768-photo-dim-20-matrix.jpg",
+    "768-photo-dim-20-matrix-task-sheet.jpg",
+    "768-photo-dim-20-diary-home.jpg",
+    "768-photo-dim-20-diary-relapse-dialog.jpg",
+    "768-photo-dim-20-diary-history.jpg",
+    "768-photo-dim-20-diary-event.jpg",
+    "768-photo-dim-20-diary-event-editor.jpg",
+    "768-photo-dim-20-diary-settings.jpg",
+    "768-photo-dim-20-diary-statistics.jpg",
+    "768-photo-dim-20-diary-triggers.jpg",
+    "768-photo-dim-20-diary-analysis.jpg",
+    "768-photo-dim-20-diary-export.jpg",
+    "768-photo-dim-20-diary-import.jpg",
+    "768-photo-dim-20-toast.jpg",
+    "768-photo-dim-100-main.jpg",
+    "768-photo-dim-100-settings.jpg",
+    "768-photo-dim-100-stats.jpg",
+    "768-photo-dim-100-stats-qaza.jpg",
+    "768-photo-dim-100-stats-fast.jpg",
+    "768-photo-dim-100-stats-sleep.jpg",
+    "768-photo-dim-100-stats-habits.jpg",
+    "768-photo-dim-100-stats-habit.jpg",
+    "768-photo-dim-100-qaza.jpg",
+    "768-photo-dim-100-prayer.jpg",
+    "768-photo-dim-100-prayer-settings.jpg",
+    "768-photo-dim-100-fast.jpg",
+    "768-photo-dim-100-sleep.jpg",
+    "768-photo-dim-100-habits-edit.jpg",
+    "768-photo-dim-100-habits-archive.jpg",
+    "768-photo-dim-100-schedule.jpg",
+    "768-photo-dim-100-schedule-edit.jpg",
+    "768-photo-dim-100-assistant.jpg",
+    "768-photo-dim-100-assistant-key-modal.jpg",
+    "768-photo-dim-100-assistant-settings.jpg",
+    "768-photo-dim-100-harness.jpg",
+    "768-photo-dim-100-harness-settings.jpg",
+    "768-photo-dim-100-matrix.jpg",
+    "768-photo-dim-100-matrix-task-sheet.jpg",
+    "768-photo-dim-100-diary-home.jpg",
+    "768-photo-dim-100-diary-relapse-dialog.jpg",
+    "768-photo-dim-100-diary-history.jpg",
+    "768-photo-dim-100-diary-event.jpg",
+    "768-photo-dim-100-diary-event-editor.jpg",
+    "768-photo-dim-100-diary-settings.jpg",
+    "768-photo-dim-100-diary-statistics.jpg",
+    "768-photo-dim-100-diary-triggers.jpg",
+    "768-photo-dim-100-diary-analysis.jpg",
+    "768-photo-dim-100-diary-export.jpg",
+    "768-photo-dim-100-diary-import.jpg",
+    "768-photo-dim-100-toast.jpg",
+    "768-white-diary-first-run.jpg",
+    "1440-white-main.jpg",
+    "1440-white-settings.jpg",
+    "1440-white-stats.jpg",
+    "1440-white-stats-qaza.jpg",
+    "1440-white-stats-fast.jpg",
+    "1440-white-stats-sleep.jpg",
+    "1440-white-stats-habits.jpg",
+    "1440-white-stats-habit.jpg",
+    "1440-white-qaza.jpg",
+    "1440-white-prayer.jpg",
+    "1440-white-prayer-settings.jpg",
+    "1440-white-fast.jpg",
+    "1440-white-sleep.jpg",
+    "1440-white-habits-edit.jpg",
+    "1440-white-habits-archive.jpg",
+    "1440-white-schedule.jpg",
+    "1440-white-schedule-edit.jpg",
+    "1440-white-assistant.jpg",
+    "1440-white-assistant-key-modal.jpg",
+    "1440-white-assistant-settings.jpg",
+    "1440-white-harness.jpg",
+    "1440-white-harness-settings.jpg",
+    "1440-white-matrix.jpg",
+    "1440-white-matrix-task-sheet.jpg",
+    "1440-white-diary-home.jpg",
+    "1440-white-diary-relapse-dialog.jpg",
+    "1440-white-diary-history.jpg",
+    "1440-white-diary-event.jpg",
+    "1440-white-diary-event-editor.jpg",
+    "1440-white-diary-settings.jpg",
+    "1440-white-diary-statistics.jpg",
+    "1440-white-diary-triggers.jpg",
+    "1440-white-diary-analysis.jpg",
+    "1440-white-diary-export.jpg",
+    "1440-white-diary-import.jpg",
+    "1440-white-toast.jpg",
+    "1440-photo-dim-0-main.jpg",
+    "1440-photo-dim-0-settings.jpg",
+    "1440-photo-dim-0-stats.jpg",
+    "1440-photo-dim-0-stats-qaza.jpg",
+    "1440-photo-dim-0-stats-fast.jpg",
+    "1440-photo-dim-0-stats-sleep.jpg",
+    "1440-photo-dim-0-stats-habits.jpg",
+    "1440-photo-dim-0-stats-habit.jpg",
+    "1440-photo-dim-0-qaza.jpg",
+    "1440-photo-dim-0-prayer.jpg",
+    "1440-photo-dim-0-prayer-settings.jpg",
+    "1440-photo-dim-0-fast.jpg",
+    "1440-photo-dim-0-sleep.jpg",
+    "1440-photo-dim-0-habits-edit.jpg",
+    "1440-photo-dim-0-habits-archive.jpg",
+    "1440-photo-dim-0-schedule.jpg",
+    "1440-photo-dim-0-schedule-edit.jpg",
+    "1440-photo-dim-0-assistant.jpg",
+    "1440-photo-dim-0-assistant-key-modal.jpg",
+    "1440-photo-dim-0-assistant-settings.jpg",
+    "1440-photo-dim-0-harness.jpg",
+    "1440-photo-dim-0-harness-settings.jpg",
+    "1440-photo-dim-0-matrix.jpg",
+    "1440-photo-dim-0-matrix-task-sheet.jpg",
+    "1440-photo-dim-0-diary-home.jpg",
+    "1440-photo-dim-0-diary-relapse-dialog.jpg",
+    "1440-photo-dim-0-diary-history.jpg",
+    "1440-photo-dim-0-diary-event.jpg",
+    "1440-photo-dim-0-diary-event-editor.jpg",
+    "1440-photo-dim-0-diary-settings.jpg",
+    "1440-photo-dim-0-diary-statistics.jpg",
+    "1440-photo-dim-0-diary-triggers.jpg",
+    "1440-photo-dim-0-diary-analysis.jpg",
+    "1440-photo-dim-0-diary-export.jpg",
+    "1440-photo-dim-0-diary-import.jpg",
+    "1440-photo-dim-0-toast.jpg",
+    "1440-photo-dim-20-main.jpg",
+    "1440-photo-dim-20-settings.jpg",
+    "1440-photo-dim-20-stats.jpg",
+    "1440-photo-dim-20-stats-qaza.jpg",
+    "1440-photo-dim-20-stats-fast.jpg",
+    "1440-photo-dim-20-stats-sleep.jpg",
+    "1440-photo-dim-20-stats-habits.jpg",
+    "1440-photo-dim-20-stats-habit.jpg",
+    "1440-photo-dim-20-qaza.jpg",
+    "1440-photo-dim-20-prayer.jpg",
+    "1440-photo-dim-20-prayer-settings.jpg",
+    "1440-photo-dim-20-fast.jpg",
+    "1440-photo-dim-20-sleep.jpg",
+    "1440-photo-dim-20-habits-edit.jpg",
+    "1440-photo-dim-20-habits-archive.jpg",
+    "1440-photo-dim-20-schedule.jpg",
+    "1440-photo-dim-20-schedule-edit.jpg",
+    "1440-photo-dim-20-assistant.jpg",
+    "1440-photo-dim-20-assistant-key-modal.jpg",
+    "1440-photo-dim-20-assistant-settings.jpg",
+    "1440-photo-dim-20-harness.jpg",
+    "1440-photo-dim-20-harness-settings.jpg",
+    "1440-photo-dim-20-matrix.jpg",
+    "1440-photo-dim-20-matrix-task-sheet.jpg",
+    "1440-photo-dim-20-diary-home.jpg",
+    "1440-photo-dim-20-diary-relapse-dialog.jpg",
+    "1440-photo-dim-20-diary-history.jpg",
+    "1440-photo-dim-20-diary-event.jpg",
+    "1440-photo-dim-20-diary-event-editor.jpg",
+    "1440-photo-dim-20-diary-settings.jpg",
+    "1440-photo-dim-20-diary-statistics.jpg",
+    "1440-photo-dim-20-diary-triggers.jpg",
+    "1440-photo-dim-20-diary-analysis.jpg",
+    "1440-photo-dim-20-diary-export.jpg",
+    "1440-photo-dim-20-diary-import.jpg",
+    "1440-photo-dim-20-toast.jpg",
+    "1440-photo-dim-100-main.jpg",
+    "1440-photo-dim-100-settings.jpg",
+    "1440-photo-dim-100-stats.jpg",
+    "1440-photo-dim-100-stats-qaza.jpg",
+    "1440-photo-dim-100-stats-fast.jpg",
+    "1440-photo-dim-100-stats-sleep.jpg",
+    "1440-photo-dim-100-stats-habits.jpg",
+    "1440-photo-dim-100-stats-habit.jpg",
+    "1440-photo-dim-100-qaza.jpg",
+    "1440-photo-dim-100-prayer.jpg",
+    "1440-photo-dim-100-prayer-settings.jpg",
+    "1440-photo-dim-100-fast.jpg",
+    "1440-photo-dim-100-sleep.jpg",
+    "1440-photo-dim-100-habits-edit.jpg",
+    "1440-photo-dim-100-habits-archive.jpg",
+    "1440-photo-dim-100-schedule.jpg",
+    "1440-photo-dim-100-schedule-edit.jpg",
+    "1440-photo-dim-100-assistant.jpg",
+    "1440-photo-dim-100-assistant-key-modal.jpg",
+    "1440-photo-dim-100-assistant-settings.jpg",
+    "1440-photo-dim-100-harness.jpg",
+    "1440-photo-dim-100-harness-settings.jpg",
+    "1440-photo-dim-100-matrix.jpg",
+    "1440-photo-dim-100-matrix-task-sheet.jpg",
+    "1440-photo-dim-100-diary-home.jpg",
+    "1440-photo-dim-100-diary-relapse-dialog.jpg",
+    "1440-photo-dim-100-diary-history.jpg",
+    "1440-photo-dim-100-diary-event.jpg",
+    "1440-photo-dim-100-diary-event-editor.jpg",
+    "1440-photo-dim-100-diary-settings.jpg",
+    "1440-photo-dim-100-diary-statistics.jpg",
+    "1440-photo-dim-100-diary-triggers.jpg",
+    "1440-photo-dim-100-diary-analysis.jpg",
+    "1440-photo-dim-100-diary-export.jpg",
+    "1440-photo-dim-100-diary-import.jpg",
+    "1440-photo-dim-100-toast.jpg",
+    "1440-white-diary-first-run.jpg",
+    "1440-photo-dim-20-diary-first-run.jpg"
+  ],
+  "geometry": {
+    "390": {
+      "assistant": {
+        "view": [
+          0,
+          390,
+          900
+        ],
+        "feed": [
+          366,
+          585.703125,
+          7794,
+          "auto"
+        ],
+        "form": [
+          366,
+          54,
+          "0px",
+          "0px"
+        ]
+      },
+      "harness": {
+        "view": [
+          0,
+          390,
+          900
+        ],
+        "chat": [
+          390,
+          900,
+          "0px"
+        ],
+        "feed": [
+          390,
+          721.4375,
+          721,
+          "auto"
+        ],
+        "dock": [
+          390,
+          104.390625,
+          "12px 16px 8px"
+        ]
+      },
+      "matrix": {
+        "view": [
+          12,
+          366,
+          900
+        ],
+        "grid": [
+          366,
+          686,
+          686,
+          "visible"
+        ],
+        "cards": [
+          [
+            12,
+            178,
+            338.03125
+          ],
+          [
+            200,
+            178,
+            338.03125
+          ],
+          [
+            12,
+            178,
+            338.03125
+          ],
+          [
+            200,
+            178,
+            338.03125
+          ]
+        ]
+      }
+    },
+    "768": {
+      "assistant": {
+        "view": [
+          24,
+          976,
+          822
+        ],
+        "feed": [
+          924,
+          609.3125,
+          4772,
+          "auto"
+        ],
+        "form": [
+          924,
+          48.390625,
+          "0px",
+          "0px"
+        ]
+      },
+      "harness": {
+        "view": [
+          24,
+          976,
+          852
+        ],
+        "chat": [
+          976,
+          852,
+          "0px"
+        ],
+        "feed": [
+          760,
+          680.609375,
+          681,
+          "auto"
+        ],
+        "dock": [
+          760,
+          110.390625,
+          "12px 16px 14px"
+        ]
+      },
+      "matrix": {
+        "view": [
+          10,
+          748,
+          836
+        ],
+        "grid": [
+          748,
+          678,
+          678,
+          "visible"
+        ],
+        "cards": [
+          [
+            10,
+            366,
+            331.03125
+          ],
+          [
+            392,
+            366,
+            331.03125
+          ],
+          [
+            10,
+            366,
+            331.03125
+          ],
+          [
+            392,
+            366,
+            331.03125
+          ]
+        ]
+      }
+    },
+    "1440": {
+      "assistant": {
+        "view": [
+          154,
+          1132,
+          822
+        ],
+        "feed": [
+          1080,
+          609.703125,
+          4436,
+          "auto"
+        ],
+        "form": [
+          1080,
+          48,
+          "0px",
+          "0px"
+        ]
+      },
+      "harness": {
+        "view": [
+          154,
+          1132,
+          852
+        ],
+        "chat": [
+          1132,
+          852,
+          "0px"
+        ],
+        "feed": [
+          760,
+          680.609375,
+          681,
+          "auto"
+        ],
+        "dock": [
+          760,
+          110.390625,
+          "12px 16px 14px"
+        ]
+      },
+      "matrix": {
+        "view": [
+          10,
+          1420,
+          836
+        ],
+        "grid": [
+          1420,
+          678,
+          678,
+          "visible"
+        ],
+        "cards": [
+          [
+            10,
+            705,
+            334.03125
+          ],
+          [
+            725,
+            705,
+            334.03125
+          ],
+          [
+            10,
+            705,
+            334.03125
+          ],
+          [
+            725,
+            705,
+            334.03125
+          ]
+        ]
+      }
+    }
+  },
+  "limitations": [
+    "Все данные синтетические; внешняя сеть и Firebase заблокированы.",
+    "Проверяется видимый смысловой текст в текущем viewport, а не каждый пиксель скриншота.",
+    "Исторический #app min-width:1024px сохранён; это существующее поведение, не изменение геометрии.",
+    "Провайдер ИИ, реальная доставка Harness и двухустройственная синхронизация не проверяются."
+  ],
+  "results": [
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "main",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "stats",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "stats-qaza",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "stats-fast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "stats-sleep",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "stats-habits",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "stats-habit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "qaza",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "prayer",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "prayer-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "fast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "sleep",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "habits-edit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "habits-archive",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "schedule",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "schedule-edit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "assistant",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "assistant-key-modal",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "assistant-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "harness",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "harness-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "matrix",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "matrix-task-sheet",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "diary-home",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "diary-relapse-dialog",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "diary-history",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "diary-event",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "diary-event-editor",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "diary-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "diary-statistics",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "diary-triggers",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "diary-analysis",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "diary-export",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "diary-import",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "toast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "main",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "stats",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "stats-qaza",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "stats-fast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "stats-sleep",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "stats-habits",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "stats-habit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "qaza",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "prayer",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "prayer-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "fast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "sleep",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "habits-edit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "habits-archive",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "schedule",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "schedule-edit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "assistant",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "assistant-key-modal",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "assistant-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "harness",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "harness-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "matrix",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "matrix-task-sheet",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "diary-home",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "diary-relapse-dialog",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "diary-history",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "diary-event",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "diary-event-editor",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "diary-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "diary-statistics",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "diary-triggers",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "diary-analysis",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "diary-export",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "diary-import",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-0",
+      "screen": "toast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "main",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "stats",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "stats-qaza",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "stats-fast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "stats-sleep",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "stats-habits",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "stats-habit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "qaza",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "prayer",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "prayer-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "fast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "sleep",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "habits-edit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "habits-archive",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "schedule",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "schedule-edit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "assistant",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "assistant-key-modal",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "assistant-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "harness",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "harness-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "matrix",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "matrix-task-sheet",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "diary-home",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "diary-relapse-dialog",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "diary-history",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "diary-event",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "diary-event-editor",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "diary-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "diary-statistics",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "diary-triggers",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "diary-analysis",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "diary-export",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "diary-import",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-20",
+      "screen": "toast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "main",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "stats",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "stats-qaza",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "stats-fast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "stats-sleep",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "stats-habits",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "stats-habit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "qaza",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "prayer",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "prayer-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "fast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "sleep",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "habits-edit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "habits-archive",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "schedule",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "schedule-edit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "assistant",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "assistant-key-modal",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "assistant-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "harness",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "harness-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "matrix",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "matrix-task-sheet",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "diary-home",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "diary-relapse-dialog",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "diary-history",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "diary-event",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "diary-event-editor",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "diary-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "diary-statistics",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "diary-triggers",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "diary-analysis",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "diary-export",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "diary-import",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "photo-dim-100",
+      "screen": "toast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 390,
+      "background": "white",
+      "screen": "diary-first-run",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "main",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "stats",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "stats-qaza",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "stats-fast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "stats-sleep",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "stats-habits",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "stats-habit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "qaza",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "prayer",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "prayer-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "fast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "sleep",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "habits-edit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "habits-archive",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "schedule",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "schedule-edit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "assistant",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "assistant-key-modal",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "assistant-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "harness",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "harness-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "matrix",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "matrix-task-sheet",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "diary-home",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "diary-relapse-dialog",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "diary-history",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "diary-event",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "diary-event-editor",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "diary-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "diary-statistics",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "diary-triggers",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "diary-analysis",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "diary-export",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "diary-import",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "toast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "main",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "stats",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "stats-qaza",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "stats-fast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "stats-sleep",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "stats-habits",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "stats-habit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "qaza",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "prayer",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "prayer-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "fast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "sleep",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "habits-edit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "habits-archive",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "schedule",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "schedule-edit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "assistant",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "assistant-key-modal",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "assistant-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "harness",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "harness-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "matrix",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "matrix-task-sheet",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "diary-home",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "diary-relapse-dialog",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "diary-history",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "diary-event",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "diary-event-editor",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "diary-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "diary-statistics",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "diary-triggers",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "diary-analysis",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "diary-export",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "diary-import",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-0",
+      "screen": "toast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "main",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "stats",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "stats-qaza",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "stats-fast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "stats-sleep",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "stats-habits",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "stats-habit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "qaza",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "prayer",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "prayer-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "fast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "sleep",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "habits-edit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "habits-archive",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "schedule",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "schedule-edit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "assistant",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "assistant-key-modal",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "assistant-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "harness",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "harness-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "matrix",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "matrix-task-sheet",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "diary-home",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "diary-relapse-dialog",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "diary-history",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "diary-event",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "diary-event-editor",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "diary-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "diary-statistics",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "diary-triggers",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "diary-analysis",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "diary-export",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "diary-import",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-20",
+      "screen": "toast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "main",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "stats",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "stats-qaza",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "stats-fast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "stats-sleep",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "stats-habits",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "stats-habit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "qaza",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "prayer",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "prayer-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "fast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "sleep",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "habits-edit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "habits-archive",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "schedule",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "schedule-edit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "assistant",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "assistant-key-modal",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "assistant-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "harness",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "harness-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "matrix",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "matrix-task-sheet",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "diary-home",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "diary-relapse-dialog",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "diary-history",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "diary-event",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "diary-event-editor",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "diary-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "diary-statistics",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "diary-triggers",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "diary-analysis",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "diary-export",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "diary-import",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "photo-dim-100",
+      "screen": "toast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 768,
+      "background": "white",
+      "screen": "diary-first-run",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "main",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "stats",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "stats-qaza",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "stats-fast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "stats-sleep",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "stats-habits",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "stats-habit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "qaza",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "prayer",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "prayer-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "fast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "sleep",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "habits-edit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "habits-archive",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "schedule",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "schedule-edit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "assistant",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "assistant-key-modal",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "assistant-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "harness",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "harness-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "matrix",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "matrix-task-sheet",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "diary-home",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "diary-relapse-dialog",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "diary-history",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "diary-event",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "diary-event-editor",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "diary-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "diary-statistics",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "diary-triggers",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "diary-analysis",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "diary-export",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "diary-import",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "toast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "main",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "stats",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "stats-qaza",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "stats-fast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "stats-sleep",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "stats-habits",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "stats-habit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "qaza",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "prayer",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "prayer-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "fast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "sleep",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "habits-edit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "habits-archive",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "schedule",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "schedule-edit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "assistant",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "assistant-key-modal",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "assistant-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "harness",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "harness-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "matrix",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "matrix-task-sheet",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "diary-home",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "diary-relapse-dialog",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "diary-history",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "diary-event",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "diary-event-editor",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "diary-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "diary-statistics",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "diary-triggers",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "diary-analysis",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "diary-export",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "diary-import",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-0",
+      "screen": "toast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "main",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "stats",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "stats-qaza",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "stats-fast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "stats-sleep",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "stats-habits",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "stats-habit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "qaza",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "prayer",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "prayer-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "fast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "sleep",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "habits-edit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "habits-archive",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "schedule",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "schedule-edit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "assistant",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "assistant-key-modal",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "assistant-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "harness",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "harness-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "matrix",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "matrix-task-sheet",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "diary-home",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "diary-relapse-dialog",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "diary-history",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "diary-event",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "diary-event-editor",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "diary-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "diary-statistics",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "diary-triggers",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "diary-analysis",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "diary-export",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "diary-import",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "toast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "main",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "stats",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "stats-qaza",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "stats-fast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "stats-sleep",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "stats-habits",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "stats-habit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "qaza",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "prayer",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "prayer-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "fast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "sleep",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "habits-edit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "habits-archive",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "schedule",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "schedule-edit",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "assistant",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "assistant-key-modal",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "assistant-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "harness",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "harness-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "matrix",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "matrix-task-sheet",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "diary-home",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "diary-relapse-dialog",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "diary-history",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "diary-event",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "diary-event-editor",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "diary-settings",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "diary-statistics",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "diary-triggers",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "diary-analysis",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "diary-export",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "diary-import",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-100",
+      "screen": "toast",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "white",
+      "screen": "diary-first-run",
+      "visibleTextFailures": []
+    },
+    {
+      "width": 1440,
+      "background": "photo-dim-20",
+      "screen": "diary-first-run",
+      "visibleTextFailures": []
+    }
+  ],
+  "failures": []
+}
