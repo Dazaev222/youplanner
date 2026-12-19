@@ -239,3 +239,78 @@ test('№75: облачный валидатор принимает сон бе�
   assert.equal(context.validCloudSleep(backup.sleep), true,
     'облачный валидатор отверг сон версии 7 без history');
 });
+
+/* --- №74: импорт проверяет qaza/prayer доменными валидаторами ---------------- */
+
+// parseBackup принимал qaza и prayer любым объектом: `{}` или
+// `{ remaining: 'мусор' }` проходили разбор, applyBackup писал их в ключи,
+// а loadQaza/loadPrayer на следующем чтении давали нули/«координат нет» —
+// импорт молча обнулял счётчик каза или стирал координаты. Теперь разделы
+// проверяются теми же валидаторами, что облачный снимок (validCloudQaza,
+// validCloudPrayer), до записи: битый файл отвергается целиком и данные
+// устройства не трогаются. Пустой prayer {} — законная копия устройства без
+// координат (buildBackup пишет его при loadPrayer() === null) — остаётся годным.
+
+test('№74: битые qaza и prayer отвергаются разбором копии', () => {
+  const { context } = loadApp();
+  const mutations = [
+    ['qaza без remaining', (b) => { delete b.qaza.remaining; }],
+    ['qaza: remaining строкой', (b) => { b.qaza.remaining = 'мусор'; }],
+    ['qaza: remaining без намаза', (b) => { delete b.qaza.remaining.isha; }],
+    ['qaza: отрицательный остаток', (b) => { b.qaza.remaining.fajr = -1; }],
+    ['qaza: дробный остаток', (b) => { b.qaza.remaining.fajr = 1.5; }],
+    ['qaza: курсор вне очереди', (b) => { b.qaza.cursor = 9; }],
+    ['qaza: чужая версия схемы', (b) => { b.qaza.version = 1; }],
+    ['qaza: history не массив', (b) => { b.qaza.history = {}; }],
+    ['qaza пустым объектом', (b) => { b.qaza = {}; }],
+    ['prayer: широта вне предела', (b) => { b.prayer.lat = 95; }],
+    ['prayer: долгота не число', (b) => { b.prayer.lng = 'abc'; }],
+    ['prayer: без координат', (b) => { delete b.prayer.lat; delete b.prayer.lng; }],
+    ['prayer: неизвестный мазхаб', (b) => { b.prayer.madhhab = 'hanbali'; }],
+    ['prayer: неизвестный метод', (b) => { b.prayer.method = 'mwl'; }],
+  ];
+  for (const [name, mutate] of mutations) {
+    const backup = defaultBackup();
+    mutate(backup);
+    assert.equal(context.parseBackup(JSON.stringify(backup)), null,
+      'разбор принял битый раздел: ' + name);
+  }
+});
+
+test('№74: битый qaza/prayer в импорте не меняет данные устройства', () => {
+  const app = loadApp();
+  seedDeviceStorage(app.sandbox);
+  const before = app.sandbox.localStorage._dump();
+  const alerts = [];
+  app.sandbox.alert = (message) => { alerts.push(message); };
+  app.sandbox.confirm = () => {
+    throw new Error('до подтверждения импорта дело доходить не должно');
+  };
+  const backup = defaultBackup();
+  backup.qaza = { remaining: 'мусор' };
+  backup.prayer = { lat: 999, lng: 999 };
+
+  app.context.onBackupRead(JSON.stringify(backup));
+
+  assert.equal(alerts.length, 1, 'пользователю не сообщено об отказе импорта');
+  assert.deepEqual(app.sandbox.localStorage._dump(), before,
+    'битый импорт изменил данные устройства');
+});
+
+test('№74: валидные qaza/prayer и пустой prayer (без координат) принимаются', () => {
+  const app = loadApp();
+  const backup = defaultBackup();
+  const data = app.context.parseBackup(JSON.stringify(backup));
+  assert.ok(data, 'валидная копия с qaza/prayer отвергнута');
+  assert.equal(app.context.applyBackup(data), true, 'валидная копия не применилась');
+  assert.deepEqual(JSON.parse(app.sandbox.localStorage.getItem('youplanner.qaza')),
+    backup.qaza, 'qaza из валидной копии не записан');
+  assert.deepEqual(JSON.parse(app.sandbox.localStorage.getItem('youplanner.prayer')),
+    backup.prayer, 'prayer из валидной копии не записан');
+
+  // Пустой prayer — копия устройства, где координаты ещё не заданы
+  const noCoords = defaultBackup();
+  noCoords.prayer = {};
+  assert.ok(app.context.parseBackup(JSON.stringify(noCoords)),
+    'копия без координат (prayer {}) отвергнута — сломана собственная копия');
+});

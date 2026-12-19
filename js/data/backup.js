@@ -10,7 +10,7 @@ import { invalidateRecordsCache, loadRecords } from './records.js';
 import { loadSchedule } from './schedule.js';
 import { SLEEP_KEY, loadSleep, validSleepHistory } from './sleep.js';
 import { SECTION_WRITE_TS_KEY, STORAGE_KEYS, loadPlannerEnvelope, sectionWriteTsJson } from './storage.js';
-import { validCloudSleep } from '../sync/core.js';
+import { validCloudPrayer, validCloudQaza, validCloudSleep } from '../sync/core.js';
 import { normalizePlannerV1 } from '../sync/merge.js';
 import { planPlannerApply } from '../sync/sync.js';
 import { SYNC_PENDING_KEY, loadSyncPending, hasData, validCloudArchive, validCloudRecords, validCloudSchedule } from '../sync/core.js';
@@ -115,12 +115,27 @@ export function parseBackup(text) {
   // Некалендарные даты ('2026-02-30') пропускаются и здесь, и в снимке:
   // импорт не строже синка.
   if (!validCloudRecords(data.records)) return null;
-  if (data.qaza !== undefined &&
-      (!data.qaza || typeof data.qaza !== 'object' || Array.isArray(data.qaza))) return null;
+  // Раздел qaza необязателен, но если он есть — проверяется тем же доменным
+  // валидатором, что и облачный снимок (validCloudQaza): версия схемы, курсор
+  // в пределах очереди, ровно пять целых неотрицательных остатков, история
+  // массивом. Раньше принимался любой объект: копия с `{}` или строкой в
+  // remaining проходила разбор, applyBackup писал её в ключ, а loadQaza на
+  // следующем чтении обнуляла остатки — импорт молча обнулял счётчик каза
+  // (№74). Битый раздел — отказ всего файла до записи.
+  if (data.qaza !== undefined && !validCloudQaza(data.qaza)) return null;
   // Старый раздел задач отвергает файл целиком, до применения любых данных.
   if (data.tasks !== undefined) return null;
-  if (data.prayer !== undefined &&
-      (!data.prayer || typeof data.prayer !== 'object' || Array.isArray(data.prayer))) return null;
+  // Раздел prayer необязателен. Пустой объект — законная копия устройства
+  // без заданных координат (buildBackup пишет {} при loadPrayer() === null).
+  // Непустой раздел обязан проходить validCloudPrayer: координаты числами в
+  // тех же пределах, что у loadPrayer, мазхаб и метод из своих списков.
+  // Раньше сходил любой объект: {lat: 999} или строка вместо lng проходили
+  // разбор, затирали рабочие координаты, и loadPrayer на следующем чтении
+  // возвращала null — молитвы пропадали без объяснения (№74).
+  if (data.prayer !== undefined) {
+    if (!data.prayer || typeof data.prayer !== 'object' || Array.isArray(data.prayer)) return null;
+    if (Object.keys(data.prayer).length > 0 && !validCloudPrayer(data.prayer)) return null;
+  }
   // Раздел fast необязателен, но если он есть — проверяется целиком:
   // не объект, остаток не число и история не массив роняют разбор.
   // Так битый счётчик не подменит рабочий нулём или мусором.
