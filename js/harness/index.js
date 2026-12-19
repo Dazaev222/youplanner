@@ -96,8 +96,15 @@ export function createApprovalIo({
   return {
     read: async (approvalId) => {
       const gen = generation();
-      await adapter().getAccessToken();
+      const token = await adapter().getAccessToken();
       if (destroyed() || gen !== generation()) return { ok: false };
+      if (!token) {
+        // Без Bridge ID token RTDB вернёт 401 на URL без ?auth=. Таймер
+        // подтверждений может вызвать read и после auth-required — гасим
+        // сеть здесь, не полагаясь только на UI-состояние.
+        setConnection('auth-expired');
+        return { ok: false };
+      }
       try {
         const result = await adapter().readApproval({
           ownerUid: ownerUid(), approvalId,
@@ -118,10 +125,16 @@ export function createApprovalIo({
     },
     decide: async (args) => {
       const gen = generation();
-      await adapter().getAccessToken();
+      const token = await adapter().getAccessToken();
       if (destroyed() || gen !== generation()) {
         const err = new Error('сессия сменилась');
         err.code = 'timeout';
+        throw err;
+      }
+      if (!token) {
+        setConnection('auth-expired');
+        const err = new Error('Сессия недействительна — войдите снова.');
+        err.code = 'auth';
         throw err;
       }
       await adapter().decideApproval({
@@ -139,6 +152,39 @@ export function createApprovalIo({
       return { ok: true };
     },
   };
+}
+
+// Единый безопасный запуск фоновых сессионных операций: ошибка (включая
+// отказ access или сети) не должна становиться unhandled rejection. Возвращает
+// обещание результата, чтобы вызывающий мог дождаться при необходимости.
+export function runSessionTask(task, onError) {
+  return Promise.resolve()
+    .then(task)
+    .catch((err) => {
+      if (typeof onError === 'function') onError(err);
+      return null;
+    });
+}
+
+export async function bootstrapHarnessSession({
+  getAccount, getAccessToken, onAuthenticated, onAuthRequired,
+}) {
+  if (!getAccount()) {
+    if (typeof onAuthRequired === 'function') onAuthRequired();
+    return false;
+  }
+  let token = await getAccessToken();
+  if (!token && getAccount()) {
+    // Конкурентный refresh мог сохранить токен уже после того, как этот
+    // вызов получил null. Повторное чтение видит state.token без новой сети.
+    token = await getAccessToken();
+  }
+  if (!token || !getAccount()) {
+    if (typeof onAuthRequired === 'function') onAuthRequired();
+    return false;
+  }
+  if (typeof onAuthenticated === 'function') onAuthenticated(token);
+  return true;
 }
 
 export function mountHarness({ onBack } = {}) {
@@ -204,6 +250,7 @@ export function mountHarness({ onBack } = {}) {
   let accessController = null;
   let accessView = null;
   let resubscribeScheduled = false;
+  let authRequired = false;        // форма входа уже показана, не пересоздаём
   const unsubscribes = [];
   const listeners = [];
   // Модель ленты: команды по commandId, статусы по execution/result.
@@ -444,6 +491,13 @@ export function mountHarness({ onBack } = {}) {
     }
   }
 
+  function clearPresenceTimer() {
+    if (presenceTimer) {
+      clearInterval(presenceTimer);
+      presenceTimer = 0;
+    }
+  }
+
   function setPresence(text) {
     if (el.presence) el.presence.textContent = text;
   }
@@ -485,11 +539,21 @@ export function mountHarness({ onBack } = {}) {
   function scheduleResubscribe() {
     if (resubscribeScheduled || destroyed) return;
     resubscribeScheduled = true;
-    const finish = function () {
-      resubscribeScheduled = false;
-      if (!destroyed && adapter.getAccount()) subscribeAll();
+    const gen = generation;
+    const hadTransport = Boolean(accessController);
+    const finish = async function () {
+      try {
+        const ready = await refreshSession();
+        // refreshSession сама поднимает транспорт, если его не было; иначе
+        // auth_revoked требует пересоздать именно SSE-потоки.
+        if (ready && hadTransport && !destroyed && gen === generation) {
+          subscribeAll();
+        }
+      } finally {
+        resubscribeScheduled = false;
+      }
     };
-    Promise.resolve(refreshSession()).then(finish, finish);
+    Promise.resolve().then(finish, finish);
   }
 
   function subscribeAll() {
@@ -617,8 +681,16 @@ export function mountHarness({ onBack } = {}) {
       throw err;
     }
     const gen = generation;
-    await adapter.getAccessToken();
+    const token = await adapter.getAccessToken();
     if (destroyed || gen !== generation) throw new Error('сессия сменилась');
+    if (!token) {
+      // Без Bridge ID token PUT ушёл бы без ?auth= и получил 401. Сессия
+      // переводится в auth-expired, sender.send не вызывается вовсе.
+      enterAuthRequired();
+      const err = new Error('Сессия недействительна — войдите снова.');
+      err.code = 'auth';
+      throw err;
+    }
     const result = await sender.send({
       ownerUid: ownerUid(),
       deviceId: currentDeviceId(),
@@ -849,7 +921,11 @@ export function mountHarness({ onBack } = {}) {
     verification.textContent = VERIFICATION_LABEL;
     verification.addEventListener('click', function () {
       closeDeviceMenu();
-      sendVerification();
+      // Отказ access/сети — штатный исход проверки, а не unhandled rejection:
+      // показываем причину в ленте и оставляем экран рабочим.
+      runSessionTask(sendVerification, function (err) {
+        announce(err && err.message ? err.message : 'Проверка контура не выполнена');
+      });
     });
     menu.appendChild(verification);
 
@@ -980,15 +1056,18 @@ export function mountHarness({ onBack } = {}) {
   bind(document, 'visibilitychange', async function () {
     if (destroyed || document.visibilityState !== 'visible') return;
     const gen = generation;
-    await refreshSession();
-    if (gen !== generation || destroyed) return;
+    const hadTransport = Boolean(accessController);
+    const ready = await refreshSession();
+    if (!ready || gen !== generation || destroyed) return;
+    // refreshSession уже подняла полный транспорт, если его не было.
+    if (!hadTransport) return;
     await refreshApprovals();
     if (accessController && gen === generation && !destroyed) {
       accessController.refresh().catch(function () { /* честный статус */ });
     }
   });
   bind(window, 'online', function () {
-    refreshSession();
+    runSessionTask(refreshSession);
   });
   bind(window, 'offline', function () {
     approvals.setConnection('offline');
@@ -1069,27 +1148,31 @@ export function mountHarness({ onBack } = {}) {
   /* --- Жизненный цикл сессии ---------------------------------------------------------------------- */
 
   async function refreshSession() {
-    if (destroyed) return;
-    if (!adapter.getAccount()) {
-      approvals.setConnection('auth-expired');
-      setPresence('Состояние ПК неизвестно');
-      return;
-    }
+    if (destroyed) return false;
     const gen = generation;
-    await adapter.getAccessToken();
-    if (destroyed || gen !== generation) return;
+    const ready = await bootstrapHarnessSession({
+      getAccount: () => adapter.getAccount(),
+      getAccessToken: () => adapter.getAccessToken(),
+    });
+    if (destroyed || gen !== generation) return false;
+    if (!ready) {
+      enterAuthRequired();
+      return false;
+    }
     approvals.setConnection('online');
+    // После временной сетевой ошибки токен мог появиться позже: транспорт
+    // (access GET/SSE/approvals) пересоздаётся только теперь, с токеном.
+    if (!accessController) startAuthenticatedSession();
+    return true;
   }
 
   async function refreshApprovals() {
     if (destroyed || !adapter.getAccount()) return;
     const gen = generation;
-    await adapter.getAccessToken();
-    if (destroyed || gen !== generation) return;
+    const token = await adapter.getAccessToken();
+    if (!token || destroyed || gen !== generation) return;
     try {
       // Полный узел approvals_v2 владельца: свежий snapshot для контроллера.
-      const token = await adapter.getAccessToken();
-      if (!token || gen !== generation || destroyed) return;
       const url = BRIDGE_WEB_CONFIG.databaseURL.replace(/\/+$/, '') +
         '/bridge/approvals_v2/' + encodeURIComponent(ownerUid()) + '.json?auth=' +
         encodeURIComponent(token);
@@ -1104,31 +1187,31 @@ export function mountHarness({ onBack } = {}) {
     }
   }
 
-  function startSession() {
-    if (destroyed) return;
-    generation += 1;                 // ответы прошлой сессии выбрасываются
+  // Без действующей Bridge-сессии RTDB не трогаем: ни access GET, ни SSE.
+  // Форма входа остаётся единственным сетевым действием пользователя.
+  function enterAuthRequired() {
     clearSubscriptions();
-    if (presenceTimer) {
-      clearInterval(presenceTimer);
-      presenceTimer = 0;
-    }
+    clearPresenceTimer();
+    approvals.setConnection('auth-expired');
+    renderPresence(null);
+    if (authRequired) return;   // форма уже открыта: не стираем введённые поля
+    authRequired = true;
+    renderAuthPanel('');
+    if (el.pendingChip) el.pendingChip.hidden = true;
+    // Logout/истёкшая сессия: форма и активная память настроек очищаются, до
+    // нового входа чужие значения не показываются (F6.2.7). Pending прошлой
+    // сессии не смешивается с новой (F6.3.11). Группа доступа и её контроллер
+    // гасятся вместе с сессией (teardown на logout, A7.2.7).
+    closeSettings();
+    settings.reset();
+    destroyAccess();
+    pendingStore = null;
+    renderPendingButton();
+  }
+
+  function startAuthenticatedSession() {
+    authRequired = false;
     removeAuthPanel();
-    if (!adapter.getAccount()) {
-      approvals.setConnection('auth-expired');
-      renderPresence(null);
-      renderAuthPanel('');
-      if (el.pendingChip) el.pendingChip.hidden = true;
-      // Logout: форма и активная память настроек очищаются, до нового входа
-      // чужие значения не показываются (F6.2.7). Pending прошлой сессии
-      // не смешивается с новой (F6.3.11). Группа доступа и её контроллер
-      // гасятся вместе с сессией (teardown на logout, A7.2.7).
-      closeSettings();
-      settings.reset();
-      destroyAccess();
-      pendingStore = null;
-      renderPendingButton();
-      return;
-    }
     // Настройки — по owner/device текущей сессии: смена ПК или владельца
     // начинает новое хранилище, старые записи не подмешиваются (F6.2.5).
     settingsStore = createSettingsStore({
@@ -1151,11 +1234,34 @@ export function mountHarness({ onBack } = {}) {
     renderPendingButton();
     approvals.setConnection('online');
     // A7.3: группа «Доступ к ПК» строится на сессию; mount читает policy/
-    // status, подписки (ниже) несут live-обновления обоих узлов.
+    // status, подписки (ниже) несут live-обновления обоих узлов. Оба шага —
+    // только после успешного getAccessToken(): иначе URL уйдёт без ?auth=.
     createAccess();
     subscribeAll();
     renderPresence(lastPresence);
     refreshApprovals();
+  }
+
+  async function startSession() {
+    if (destroyed) return;
+    generation += 1;                 // ответы прошлой сессии выбрасываются
+    clearSubscriptions();
+    clearPresenceTimer();
+    destroyAccess();
+    removeAuthPanel();
+    authRequired = false;
+    const gen = generation;
+    const ready = await bootstrapHarnessSession({
+      getAccount: () => adapter.getAccount(),
+      getAccessToken: () => adapter.getAccessToken(),
+    });
+    if (destroyed || gen !== generation) return;
+    if (!ready) {
+      enterAuthRequired();
+      return;
+    }
+    // Параллельный refreshSession мог уже поднять транспорт этого поколения.
+    if (!accessController) startAuthenticatedSession();
   }
 
   /* --- Старт --------------------------------------------------------------------------------------- */
