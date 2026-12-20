@@ -28,9 +28,9 @@ const server = http.createServer(async (req, res) => {
     let body = await readFile(file);
     if (url.pathname === '/sw.js' && url.searchParams.has('e2e-update')) {
       const source = body.toString('utf8');
-      const marker = "const CACHE = 'youplanner-v70';";
+      const marker = "const CACHE = 'youplanner-v71';";
       assert.ok(source.includes(marker), 'не найден текущий CACHE в sw.js');
-      body = Buffer.from(source.replace(marker, "const CACHE = 'youplanner-v70-e2e';"), 'utf8');
+      body = Buffer.from(source.replace(marker, "const CACHE = 'youplanner-v71-e2e';"), 'utf8');
     }
     res.writeHead(200, {
       'Content-Type': MIME[extname(file)] || 'application/octet-stream',
@@ -223,7 +223,7 @@ async function main() {
       await waitForController(page);
       const state = await page.evaluate(async () => {
         const keys = await caches.keys();
-        const current = await caches.open('youplanner-v70');
+        const current = await caches.open('youplanner-v71');
         const requests = await current.keys();
         return {
           keys,
@@ -234,7 +234,7 @@ async function main() {
         };
       });
       assert.equal(state.controller, `${BASE}/sw.js`);
-      assert.ok(state.keys.includes('youplanner-v70'), `нет текущего кэша: ${state.keys.join(', ')}`);
+      assert.ok(state.keys.includes('youplanner-v71'), `нет текущего кэша: ${state.keys.join(', ')}`);
       assert.equal(state.hasShell, true, 'оболочка index.html не попала в precache');
       assert.equal(state.cachedUrls.some((url) => /firebaseio\.com|googleapis\.com/.test(url)), false,
         'секретные/сетевые ответы попали в Cache Storage');
@@ -280,7 +280,7 @@ async function main() {
       let cacheKeys = [];
       do {
         cacheKeys = await page.evaluate(() => caches.keys());
-        if (cacheKeys.length === 1 && cacheKeys[0] === 'youplanner-v70-e2e') break;
+        if (cacheKeys.length === 1 && cacheKeys[0] === 'youplanner-v71-e2e') break;
         await new Promise((done) => setTimeout(done, 100));
       } while (Date.now() < cleanupDeadline);
       const state = await page.evaluate(async () => ({
@@ -288,7 +288,7 @@ async function main() {
         hasShell: !!(await caches.match('/index.html')),
         controller: navigator.serviceWorker.controller.scriptURL,
       }));
-      assert.deepEqual(state.keys, ['youplanner-v70-e2e'], `остались лишние кэши: ${state.keys.join(', ')}`);
+      assert.deepEqual(state.keys, ['youplanner-v71-e2e'], `остались лишние кэши: ${state.keys.join(', ')}`);
       assert.equal(state.hasShell, true, 'новое поколение не содержит оболочку');
       assert.match(state.controller, /e2e-update=1$/);
       await page.reload({ waitUntil: 'domcontentloaded' });
