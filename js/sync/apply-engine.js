@@ -109,6 +109,16 @@ export function planPlannerApply(cloudRaw) {
   };
 }
 
+// Узел planner версии новее нашей: normalizePlannerV1 отверг его с признаком
+// unsupported (js/sync/merge.js — неизвестная версия НЕ удаляется молча).
+// Читается отдельно от planPlannerApply: тот на такой узел возвращает null —
+// как и на «применять нечего», а публикация обязана их различать (№47): PUT
+// по ETag отвергнутого узла заменил бы его нашим снимком версии 1.
+export function plannerNodeUnsupported(cloudRaw) {
+  if (cloudRaw === undefined || cloudRaw === null) return false;
+  return normalizePlannerV1(cloudRaw).unsupported === true;
+}
+
 // Применяет данные с сервера. Пишем прямо в localStorage: saveHabits/saveQaza
 // поставили бы отправку и вернули бы на сервер только что полученное.
 // Пустой раздел на сервере не затирает непустой локальный: это след неполного

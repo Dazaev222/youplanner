@@ -23,7 +23,7 @@ import { normalizePlannerV1, sectionTsOf } from './merge.js';
 import { refreshAuthToken, getAuthToken, hasSessionRefreshToken } from '../data/firebase-auth.js';
 // Движки применения (АДР 2026-11-08): путь снимка и путь гонки вынесены
 // из этого файла; здесь — транспорт, гейты новизны и состояние обменов.
-import { applyCloudData, planPlannerApply } from './apply-engine.js';
+import { applyCloudData, planPlannerApply, plannerNodeUnsupported } from './apply-engine.js';
 import { applyMergedFromCloud } from './merge-engine.js';
 // Публичный API сохраняется: planPlannerApply импортирует data/backup.js,
 // applyCloudData достают тесты и песочницы.
@@ -523,8 +523,8 @@ export async function syncToCloudNow() {
   // а операции ждали в outbox следующей правки. Начатая и не удавшаяся
   // публикация — неудача обмена наравне с корневой (noteCasExchangeOutcome
   // в finally ниже). Публикация, которая не начиналась — публиковать нечего,
-  // чтение узла не удалось, слияние отвергнуто хранилищем, — в исход не
-  // входит, как раньше.
+  // чтение узла не удалось, слияние отвергнуто хранилищем, узел версии новее
+  // нашей (№47), — в исход не входит, как раньше.
   let plannerAttempted = false;
   let plannerResponse = null;
   if (plannerPublishNode(loadPlannerEnvelope(), plannerOwnerUid())) {
@@ -532,20 +532,31 @@ export async function syncToCloudNow() {
     try {
       const plannerNode = await fetchPlannerNode();
       plannerKnown = true;
-      // 'rejected' (ТЗ V2 B4): хранилище отвергло сохранение слияния —
-      // конверт НЕ включает чужой узел, а lastPlannerEtag уже его метка;
-      // публикация уехала бы СТАРЫМ конвертом с НОВОЙ If-Match. Публикация
-      // переносится: операции остаются в outbox до следующего обмена, как
-      // при несостоявшемся чтении узла.
-      if (plannerNode && applyPlannerNodeFromCloud(plannerNode) === 'rejected') {
-        plannerKnown = false;
+      if (plannerNode) {
+        const mergeResult = applyPlannerNodeFromCloud(plannerNode);
+        // 'rejected' (ТЗ V2 B4): хранилище отвергло сохранение слияния —
+        // конверт НЕ включает чужой узел, а lastPlannerEtag уже его метка;
+        // публикация уехала бы СТАРЫМ конвертом с НОВОЙ If-Match. Публикация
+        // переносится: операции остаются в outbox до следующего обмена, как
+        // при несостоявшемся чтении узла.
+        //
+        // 'unsupported' (№47): узел версии новее нашей — публикация по его
+        // ETag заменила бы данные будущей версии нашим снимком. Переносится
+        // так же, но условие постоянно до обновления приложения: в исход
+        // обмена не входит, дожима не взводит, корневой PUT идёт как раньше.
+        if (mergeResult === 'rejected' || mergeResult === 'unsupported') {
+          plannerKnown = false;
+        }
       }
     } catch (e) {
       plannerKnown = false;
     }
     if (plannerKnown) {
-      plannerAttempted = true;
       plannerResponse = await publishPlannerSnapshot();
+      // Узел новой версии обнаружен посреди CAS-цикла: публикация остановлена
+      // без записи — это не неудача обмена (№47)
+      plannerAttempted = plannerResponse !== PLANNER_NODE_UNSUPPORTED;
+      if (!plannerAttempted) plannerResponse = null;
     }
   }
 
@@ -823,6 +834,12 @@ function ackPlannerPublish(info) {
 // дал бы 412.
 let lastPlannerEtag = null;
 
+// Публикация остановлена без записи: перечитанный после 412 узел оказался
+// версии новее нашей (№47). Не ответ и не null (null — сетевой сбой, неудача
+// обмена): вызывающий не считает такую публикацию ни неудачей, ни успехом —
+// операции ждут обновления приложения.
+const PLANNER_NODE_UNSUPPORTED = { unsupported: true };
+
 // Чтение выделенного узла. Возвращает снимок или null, если узел пуст;
 // при ошибке сети бросает — вызывающий решает, публиковать ли вслепую.
 async function fetchPlannerNode() {
@@ -849,10 +866,18 @@ async function fetchPlannerNode() {
 //   'rejected'  — хранилище отвергло запись (откат сделан, storage:error
 //                 эмитит safeSetItem): состояние НЕ включает узел, и PUT по
 //                 его ETag уехал бы старым конвертом — CAS-цикл публикации
-//                 обязан прерваться без повторного PUT.
+//                 обязан прерваться без повторного PUT;
+//   'unsupported' — узел версии новее нашей (№47): локальное состояние целое,
+//                 но PUT по ETag этого узла запрещён — заменил бы данные
+//                 будущей версии нашим снимком (контракт merge.js: неизвестная
+//                 версия НЕ удаляется молча). Публикация переносится.
 function applyPlannerNodeFromCloud(cloudRaw) {
   const planned = planPlannerApply(cloudRaw);
-  if (!planned) return 'unchanged';
+  if (!planned) {
+    // planPlannerApply на узел новой версии возвращает null — как и на
+    // «применять нечего»; публикация обязана их различать
+    return plannerNodeUnsupported(cloudRaw) ? 'unsupported' : 'unchanged';
+  }
   let rawBefore = null;
   try {
     rawBefore = localStorage.getItem(STORAGE_KEYS.plannerEnvelope);
@@ -914,11 +939,17 @@ async function publishPlannerSnapshot() {
         refetchOk = false;
       }
       if (!refetchOk) break;
-      // 'rejected' (ТЗ V2 B4): хранилище отвергло сохранение слияния —
-      // PUT старого конверта с новой If-Match запрещён, цикл прерывается
-      // без повторного PUT; outbox ждёт следующего обмена (фоновый дожим
-      // повторяет весь обмен, включая новое чтение и слияние).
-      if (refetch && applyPlannerNodeFromCloud(refetch) === 'rejected') break;
+      if (refetch) {
+        const mergeResult = applyPlannerNodeFromCloud(refetch);
+        // 'unsupported' (№47): перечитанный узел версии новее нашей —
+        // следующая попытка шла бы уже по его ETag и затёрла бы его
+        if (mergeResult === 'unsupported') return PLANNER_NODE_UNSUPPORTED;
+        // 'rejected' (ТЗ V2 B4): хранилище отвергло сохранение слияния —
+        // PUT старого конверта с новой If-Match запрещён, цикл прерывается
+        // без повторного PUT; outbox ждёт следующего обмена (фоновый дожим
+        // повторяет весь обмен, включая новое чтение и слияние).
+        if (mergeResult === 'rejected') break;
+      }
       // снимок следующей попытки перечитывается из envelope в начале цикла
     }
     if (response && response.ok) ackPlannerPublish(info);
