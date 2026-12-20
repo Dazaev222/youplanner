@@ -69,9 +69,13 @@ function stopRetry(app) {
 }
 
 // Мини-модель RTDB: все узлы пустые, GET отвечает null с ETag. Корневой PUT
-// отвечает по rootPut(), planner-PUT — по plannerPut(): число — статус ответа,
-// Error — сетевой сбой (fetch отклоняется). Узел бэкапов всегда отвечает 200.
-function makeFetch(rootPut, plannerPut) {
+// отвечает по rootPut(), planner-PUT — по plannerPut(), чтение planner-узла —
+// по plannerGet(): число — статус ответа, Error — сетевой сбой (fetch
+// отклоняется). state.plannerNode — что отдаёт GET planner-узла телом.
+// Узел бэкапов всегда отвечает 200.
+function makeFetch(rootPut, plannerPut, plannerGet) {
+  const readPlanner = plannerGet || function () { return 200; };
+  const state = { plannerNode: null };
   const calls = [];
   const fetchImpl = function (url, opts) {
     const options = opts || {};
@@ -86,7 +90,7 @@ function makeFetch(rootPut, plannerPut) {
       body: options.body === undefined ? null : options.body,
     });
     const etag = 'etag-' + (isPlanner ? 'planner' : isBackups ? 'backups' : 'root') + '-1';
-    function response(status) {
+    function response(status, value) {
       return {
         ok: status >= 200 && status < 300,
         status: status,
@@ -95,8 +99,14 @@ function makeFetch(rootPut, plannerPut) {
             return String(name).toLowerCase() === 'etag' ? etag : null;
           },
         },
-        json: function () { return Promise.resolve(null); },
+        json: function () { return Promise.resolve(value === undefined ? null : value); },
       };
+    }
+    if (isPlanner && method === 'GET') {
+      const outcome = readPlanner();
+      return outcome instanceof Error
+        ? Promise.reject(outcome)
+        : Promise.resolve(response(outcome, state.plannerNode));
     }
     if (method === 'PUT' && isPlanner) {
       const outcome = plannerPut();
@@ -113,6 +123,7 @@ function makeFetch(rootPut, plannerPut) {
     return Promise.resolve(response(200));
   };
   fetchImpl.calls = calls;
+  fetchImpl.state = state;
   fetchImpl.rootPuts = function () {
     return calls.filter(function (c) {
       return c.method === 'PUT' && c.url.indexOf('firebaseio.com') !== -1 &&
@@ -253,5 +264,167 @@ test('№49: корневой и planner-PUT упали в одном обмен
   assert.notEqual(app.run('casRetryTimer'), null, 'сетевой сбой не взвёл дожим');
   assert.equal(app.run('casRetryDelay'), 30,
     'один обмен — один исход: первая неудача не удваивает паузу');
+  stopRetry(app);
+});
+
+// ── Сорвавшееся чтение planner-узла (остаток №49, решение владельца
+// 20.12.2026) ────────────────────────────────────────────────────────────────
+// Сеть, 5xx и 412 на чтении — неудача обмена, дожим взводится: без
+// прочитанного узла публикация не начиналась, корневой PUT уходил, и операции
+// ждали в outbox следующей правки. 401/403 и прочие 4xx — не считаются (права
+// и плохой запрос дожимом не лечатся, как у корневого PUT). Отказ хранилища
+// при слиянии ('rejected') — тоже: это не сетевой сбой, публикация переносится.
+
+// «Переполненный localStorage»: setItem бросает QuotaExceededError, когда в
+// значении встречается маркер — как настоящая квота, запись не проходит
+// частично.
+function armQuota(app, marker) {
+  const storage = app.sandbox.localStorage;
+  const real = storage.setItem;
+  storage.setItem = function (key, value) {
+    if (String(value).indexOf(marker) !== -1) {
+      const err = new Error('достигнут лимит localStorage (тест)');
+      err.name = 'QuotaExceededError';
+      throw err;
+    }
+    return real.call(storage, key, value);
+  };
+}
+
+// Общий сценарий «чтение узла сорвалось, корень ушёл»: публикация не
+// начиналась, операции не подтверждены — и дожим обязан стоять.
+async function failedPlannerRead(readPlanner) {
+  const fetchImpl = makeFetch(() => 200, () => 200, readPlanner);
+  const app = loadApp({ fetchImpl });
+  app.context.setCASRetryBaseMs(30);
+  seedOwner(app);
+  assert.equal(app.context.saveTasks([mkTask('t1')]), true, 'saveTasks не удался');
+  const outboxBefore = outboxLength(app);
+  assert.ok(outboxBefore >= 1, 'outbox пуст до обмена');
+
+  const response = await app.context.syncToCloud();
+
+  assert.equal(response && response.status, 200, 'корневой PUT не успешен — сценарий не тот');
+  assert.equal(fetchImpl.rootPuts().length, 1);
+  assert.equal(fetchImpl.plannerPuts().length, 0,
+    'без прочитанного узла публикация не должна начинаться');
+  assert.equal(outboxLength(app), outboxBefore, 'outbox подтверждён без публикации');
+  assert.notEqual(app.run('casRetryTimer'), null,
+    'дожим не взведён: сорвавшееся чтение planner-узла не посчитано исходом обмена');
+  return { app, fetchImpl };
+}
+
+test('№49: чтение planner-узла упало по сети, корневой PUT ушёл — дожим взведён и доотправляет', async () => {
+  const script = { read: 'network' };
+  const { app, fetchImpl } = await failedPlannerRead(() => {
+    return script.read === 'network' ? new Error('нет сети (тест)') : 200;
+  });
+  try {
+    script.read = 'ok';
+    await retryDelivers(app, fetchImpl);
+  } finally {
+    stopRetry(app);
+  }
+});
+
+test('№49: чтение planner-узла отвечает 500 — дожим взведён и доотправляет', async () => {
+  const script = { read: 'error' };
+  const { app, fetchImpl } = await failedPlannerRead(() => {
+    return script.read === 'error' ? 500 : 200;
+  });
+  try {
+    script.read = 'ok';
+    await retryDelivers(app, fetchImpl);
+  } finally {
+    stopRetry(app);
+  }
+});
+
+test('№49: чтение planner-узла отвечает 412 — дожим взведён и доотправляет', async () => {
+  const script = { read: 'conflict' };
+  const { app, fetchImpl } = await failedPlannerRead(() => {
+    return script.read === 'conflict' ? 412 : 200;
+  });
+  try {
+    script.read = 'ok';
+    await retryDelivers(app, fetchImpl);
+  } finally {
+    stopRetry(app);
+  }
+});
+
+test('№49: чтение planner-узла отвергнуто по правам (403) — дожима нет, как у корневого PUT', async () => {
+  const fetchImpl = makeFetch(() => 200, () => 200, () => 403);
+  const app = loadApp({ fetchImpl });
+  app.context.setCASRetryBaseMs(30);
+  seedOwner(app);
+  assert.equal(app.context.saveTasks([mkTask('t1')]), true, 'saveTasks не удался');
+  const outboxBefore = outboxLength(app);
+
+  const response = await app.context.syncToCloud();
+
+  assert.equal(response && response.status, 200);
+  assert.equal(app.run('casRetryTimer'), null,
+    'отказ по правам не лечится дожимом — иначе фон молотил бы сервер');
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  assert.equal(fetchImpl.rootPuts().length, 1, 'фоновый обмен повторился при отказе по правам');
+  assert.equal(outboxLength(app), outboxBefore);
+  stopRetry(app);
+});
+
+test('№49: чтение planner-узла отвечает 429 (код вне решения) — не считается исходом обмена', async () => {
+  const fetchImpl = makeFetch(() => 200, () => 200, () => 429);
+  const app = loadApp({ fetchImpl });
+  app.context.setCASRetryBaseMs(30);
+  seedOwner(app);
+  assert.equal(app.context.saveTasks([mkTask('t1')]), true, 'saveTasks не удался');
+  const outboxBefore = outboxLength(app);
+
+  const response = await app.context.syncToCloud();
+
+  assert.equal(response && response.status, 200);
+  assert.equal(app.run('casRetryTimer'), null,
+    'код вне решения (сеть, 5xx, 412) дожимом не лечится');
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  assert.equal(fetchImpl.rootPuts().length, 1, 'фоновый обмен повторился на коде вне решения');
+  assert.equal(outboxLength(app), outboxBefore);
+  stopRetry(app);
+});
+
+test('№49: отказ хранилища при слиянии planner-узла — не исход обмена, дожима нет', async () => {
+  const foreign = {
+    schemaVersion: 1,
+    entries: {
+      fx: {
+        id: 'fx',
+        fields: {
+          title: { value: 'ЧУЖАЯ-ДЛЯ-КВОТЫ', version: { counter: 9, actorId: 'devB' } },
+        },
+      },
+    },
+    settings: {},
+    tombstones: {},
+  };
+  const fetchImpl = makeFetch(() => 200, () => 200);
+  fetchImpl.state.plannerNode = foreign;
+  const app = loadApp({ fetchImpl });
+  app.context.setCASRetryBaseMs(30);
+  app.run('globalThis.__storageErrors = 0; ' +
+    'bus.on("storage:error", function () { globalThis.__storageErrors += 1; });');
+  seedOwner(app);
+  assert.equal(app.context.saveTasks([mkTask('t1')]), true, 'saveTasks не удался');
+  const outboxBefore = outboxLength(app);
+  armQuota(app, 'ЧУЖАЯ-ДЛЯ-КВОТЫ');
+
+  const response = await app.context.syncToCloud();
+
+  assert.equal(response && response.status, 200);
+  assert.ok(app.run('globalThis.__storageErrors') >= 1,
+    'сценарий не сработал: отказа записи слияния не было');
+  assert.equal(fetchImpl.plannerPuts().length, 0,
+    'публикация пошла поверх непринятого слияния');
+  assert.equal(outboxLength(app), outboxBefore, 'outbox подтверждён без публикации');
+  assert.equal(app.run('casRetryTimer'), null,
+    'отказ локального хранилища взвёл дожим — повтор обмена хранилище не лечит');
   stopRetry(app);
 });

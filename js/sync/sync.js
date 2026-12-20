@@ -429,14 +429,24 @@ function casPutFailed(response, threw) {
   return false;
 }
 
+// Неудача ли обмена сорвавшееся чтение planner-узла (№49): решается теми же
+// правилами, что и ответ PUT (casPutFailed). Бросок без статуса — сеть; со
+// статусом — отказ сервера (fetchPlannerNode прикладывает его к ошибке).
+function plannerReadFailure(error) {
+  const status = error && typeof error.status === 'number' ? error.status : null;
+  return casPutFailed(status === null ? null : { ok: false, status: status }, status === null);
+}
+
 // Исход обмена → взвести или погасить фоновый дожим.
 //
 // plannerAttempted/plannerResponse — публикация planner-узла того же обмена
 // (№49): начатая и не удавшаяся публикация считается неудачей обмена по тем
-// же правилам, что корневой PUT. Оба результата сворачиваются в ОДИН исход:
-// пауза раздвигается за неудачный обмен, а не за каждый PUT по отдельности.
-function noteCasExchangeOutcome(response, threw, plannerAttempted, plannerResponse) {
+// же правилам, что корневой PUT; plannerReadFailed — сорвавшееся чтение узла
+// перед публикацией. Все результаты сворачиваются в ОДИН исход: пауза
+// раздвигается за неудачный обмен, а не за каждый запрос по отдельности.
+function noteCasExchangeOutcome(response, threw, plannerAttempted, plannerResponse, plannerReadFailed) {
   const failed = casPutFailed(response, threw) ||
+    plannerReadFailed === true ||
     (plannerAttempted === true && casPutFailed(plannerResponse, false));
 
   if (!failed) {
@@ -522,11 +532,15 @@ export async function syncToCloudNow() {
   // 5xx) на фоне успешного корневого PUT обмен считался удачей — дожим гас,
   // а операции ждали в outbox следующей правки. Начатая и не удавшаяся
   // публикация — неудача обмена наравне с корневой (noteCasExchangeOutcome
-  // в finally ниже). Публикация, которая не начиналась — публиковать нечего,
-  // чтение узла не удалось, слияние отвергнуто хранилищем, узел версии новее
-  // нашей (№47), — в исход не входит, как раньше.
+  // в finally ниже). Публикация, которая не начиналась по независящим от сети
+  // причинам — публиковать нечего, слияние отвергнуто хранилищем, узел версии
+  // новее нашей (№47), — в исход не входит. А сорвавшееся чтение узла (сеть,
+  // 5xx, 412) — неудача обмена наравне с упавшей публикацией: без прочитанного
+  // узла публикация не начиналась, корневой PUT уходил, и операции ждали
+  // следующей правки без всякого повтора (plannerReadFailure).
   let plannerAttempted = false;
   let plannerResponse = null;
+  let plannerReadFailed = false;
   if (plannerPublishNode(loadPlannerEnvelope(), plannerOwnerUid())) {
     let plannerKnown = false;
     try {
@@ -538,7 +552,8 @@ export async function syncToCloudNow() {
         // конверт НЕ включает чужой узел, а lastPlannerEtag уже его метка;
         // публикация уехала бы СТАРЫМ конвертом с НОВОЙ If-Match. Публикация
         // переносится: операции остаются в outbox до следующего обмена, как
-        // при несостоявшемся чтении узла.
+        // при несостоявшемся чтении узла. В исход обмена не входит: отказ
+        // локального хранилища повтором обмена не лечится.
         //
         // 'unsupported' (№47): узел версии новее нашей — публикация по его
         // ETag заменила бы данные будущей версии нашим снимком. Переносится
@@ -550,6 +565,7 @@ export async function syncToCloudNow() {
       }
     } catch (e) {
       plannerKnown = false;
+      plannerReadFailed = plannerReadFailure(e);
     }
     if (plannerKnown) {
       plannerResponse = await publishPlannerSnapshot();
@@ -666,7 +682,7 @@ export async function syncToCloudNow() {
     // Исход учитывается всегда, включая return из try: успех гасит фоновый
     // дожим, 412/сеть — взводят. Вызов из syncToCloudNow, но сам дожим потом
     // идёт только через syncToCloud (fireCasRetry).
-    noteCasExchangeOutcome(casResponse, casThrew, plannerAttempted, plannerResponse);
+    noteCasExchangeOutcome(casResponse, casThrew, plannerAttempted, plannerResponse, plannerReadFailed);
   }
 }
 // Тело PUT. Привычки берём локальные — кроме одного случая: сверка ни разу
@@ -846,7 +862,13 @@ async function fetchPlannerNode() {
   const response = await fetchWithTimeout(FIREBASE_PLANNER_URL + '.json', {
     headers: { 'X-Firebase-ETag': 'true' },
   });
-  if (!response.ok) throw new Error('нет ответа');
+  if (!response.ok) {
+    // Статус — с собой: по нему syncToCloudNow решает, неудача ли обмена
+    // сорвавшееся чтение (plannerReadFailure)
+    const err = new Error('нет ответа');
+    err.status = response.status;
+    throw err;
+  }
   lastPlannerEtag = readResponseEtag(response);
   const node = await response.json();
   if (!node || typeof node !== 'object') return null;
