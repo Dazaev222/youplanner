@@ -18,7 +18,7 @@ import { safeSetItem } from '../core/storage.js';
 import { timeoutGuard } from '../core/dom.js';
 // Ядро sync-слоя: константы Firebase, флаги состояния и валидаторы снимка
 // (слито из data/sync.js, sync/state.js и sync/validators.js, этап Y2)
-import { BACKUP_LIMIT, BACKUP_MIN_INTERVAL_MS, FIREBASE_BACKUPS_URL, FIREBASE_PLANNER_URL, FIREBASE_URL, SYNC_DEBOUNCE_MS, SYNC_TS_KEY, clearSyncPending, hasData, hasSyncPending, saveNormalized, setSyncing, syncTs, syncing } from './core.js';
+import { BACKUP_ETAG_KEY, BACKUP_LIMIT, BACKUP_MIN_INTERVAL_MS, FIREBASE_BACKUPS_URL, FIREBASE_PLANNER_URL, FIREBASE_URL, SYNC_DEBOUNCE_MS, SYNC_TS_KEY, clearSyncPending, hasData, hasSyncPending, loadBackupEtag, saveNormalized, setSyncing, syncTs, syncing } from './core.js';
 import { normalizePlannerV1, sectionTsOf } from './merge.js';
 import { refreshAuthToken, getAuthToken, hasSessionRefreshToken } from '../data/firebase-auth.js';
 // Движки применения (АДР 2026-11-08): путь снимка и путь гонки вынесены
@@ -987,7 +987,9 @@ let lastCloudEtag = null;
 let lastCloudSnapshot = null;
 // Момент последней успешной копии в узел бэкапов (Г2), null — копии в этой
 // сессии ещё не было. Переменная модульная, не в хранилище: после загрузки
-// страницы свежая копия снимается сразу, а не ждёт конца интервала.
+// страницы троттлинг не держит и копия не ждёт конца интервала. Безусловной
+// она при этом не стала: снимается только с изменившегося сервера
+// (BACKUP_ETAG_KEY ниже, аудит 2026-12-16 №71).
 let lastBackupAt = null;
 
 function readResponseEtag(response) {
@@ -1039,6 +1041,10 @@ function noteCloudEtagSupport(etag) {
 // узла бэкапов и запись копии (GET+GET → PUT → DELETE при переполнении),
 // каждый запрос ждёт предыдущего. Снимок нужен и копии, и вызывающему,
 // поэтому он идёт первым.
+// Копия снимается только с изменившегося сервера: ETag узла сверяется с
+// меткой последней успешной копии (BACKUP_ETAG_KEY, №71). Троттлинг выше
+// теряется при загрузке страницы, и без этой сверки каждое открытие добавляло
+// копию неизменившихся данных и вытесняло прежние.
 export async function backupCloudSnapshot() {
   // Гейт стоит внутри, а не у вызова в syncToCloudNow: через эту функцию
   // идут все обмены — стартовая синхронизация, ручная кнопка, flushPendingSync
@@ -1049,6 +1055,17 @@ export async function backupCloudSnapshot() {
   try {
     const previous = await fetchCloudNode();
     if (!previous) return null;
+
+    // Сервер не менялся с последней снятой копии (№71): совпавшая метка
+    // освобождает от копии, чтения ключей и ротации, а снимок по-прежнему
+    // нужен вызывающему. Метка троттлинга ставится той же записью, что и
+    // после успешной копии. Сервер без ETag (cloudEtagUnavailable) метки не
+    // даёт — там копия снимается, как раньше.
+    const etag = lastCloudEtag;
+    if (etag !== null && etag === loadBackupEtag()) {
+      lastBackupAt = Date.now();
+      return previous;
+    }
 
     // Снимки старой схемы могли тащить вложенный backups от прежнего
     // расположения: в новую историю его не кладём, иначе копии
@@ -1081,7 +1098,12 @@ export async function backupCloudSnapshot() {
 
       // Метка троттлинга — только после успешного PUT копии: сорвавшаяся
       // копия не глушит следующие попытки, следующая отправка повторит.
-      if (copyResponse && copyResponse.ok) lastBackupAt = Date.now();
+      if (copyResponse && copyResponse.ok) {
+        lastBackupAt = Date.now();
+        // Метка версии — тоже только после успешной копии: неудачная не
+        // должна навсегда освободить сервер от следующей (№71)
+        if (etag !== null) safeSetItem(BACKUP_ETAG_KEY, etag);
+      }
 
       // Ротация (YP-05): копий с новой стало больше BACKUP_LIMIT — самая
       // старая уходит. Минимальный ключ = самая старая копия:

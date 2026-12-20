@@ -101,6 +101,22 @@ export function hasSyncPending(section) {
   const pending = loadSyncPending();
   return section === undefined ? Object.keys(pending).length > 0 : pending[section] === true;
 }
+// ETag серверного узла, с которого снята последняя успешная копия в узел
+// бэкапов (backupCloudSnapshot, js/sync/sync.js). В хранилище, а не в памяти
+// модуля: память теряется при каждой загрузке страницы, и первая копия уходила
+// безусловно — десять открытий подряд вытесняли лимитом всю прежнюю историю,
+// даже если данные не менялись (аудит 2026-12-16, №71). Служебная механика
+// устройства, как SYNC_TS_KEY: в STORAGE_KEYS не входит.
+export const BACKUP_ETAG_KEY = 'youplanner.sync.backup-etag';
+export function loadBackupEtag() {
+  try {
+    const value = localStorage.getItem(BACKUP_ETAG_KEY);
+    return typeof value === 'string' && value !== '' ? value : null;
+  } catch (e) {
+    // хранилище недоступно — метки нет, копия снимается как раньше
+    return null;
+  }
+}
 // Чтение приводит данные в порядок и пишет их обратно: дефолты привычек,
 // миграция версии каза, обрезка истории, курсор. Это не правка пользователя,
 // поэтому приоритета локальному состоянию такая запись не даёт и syncPending
