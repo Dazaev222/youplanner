@@ -417,23 +417,27 @@ function fireCasRetry() {
   syncToCloud();
 }
 
-// Исход обмена → взвести или погасить фоновый дожим.
+// Неудача ли ответ одного PUT обмена (корневого или planner-узла).
 // Неудачи: throw (сеть), 412 после исчерпания попыток, 5xx. 401/403 — права,
 // фоновый шторм не поможет (это sync:denied, а не «нет связи»).
 // Прочие 4xx — запрос плохой сам по себе, повтор не лечит.
-function noteCasExchangeOutcome(response, threw) {
-  let failed;
-  if (threw || !response) {
-    failed = true;
-  } else if (response.status === 412) {
-    failed = true;
-  } else if (response.status === 401 || response.status === 403) {
-    failed = false;
-  } else if (!response.ok) {
-    failed = response.status >= 500;
-  } else {
-    failed = false;
-  }
+function casPutFailed(response, threw) {
+  if (threw || !response) return true;
+  if (response.status === 412) return true;
+  if (response.status === 401 || response.status === 403) return false;
+  if (!response.ok) return response.status >= 500;
+  return false;
+}
+
+// Исход обмена → взвести или погасить фоновый дожим.
+//
+// plannerAttempted/plannerResponse — публикация planner-узла того же обмена
+// (№49): начатая и не удавшаяся публикация считается неудачей обмена по тем
+// же правилам, что корневой PUT. Оба результата сворачиваются в ОДИН исход:
+// пауза раздвигается за неудачный обмен, а не за каждый PUT по отдельности.
+function noteCasExchangeOutcome(response, threw, plannerAttempted, plannerResponse) {
+  const failed = casPutFailed(response, threw) ||
+    (plannerAttempted === true && casPutFailed(plannerResponse, false));
 
   if (!failed) {
     resetCasRetryAfterSuccess();
@@ -512,6 +516,17 @@ export async function syncToCloudNow() {
   // GET не удался — публикация переносится: без свежего ETag PUT был бы
   // безусловным и мог бы затереть невиденные правки другого устройства;
   // операции остаются в outbox до следующего обмена.
+  //
+  // Результат публикации — часть исхода обмена (аудит 2026-12-16, №49): он
+  // отбрасывался, и при упавшем planner-PUT (сеть, 412 после всех попыток,
+  // 5xx) на фоне успешного корневого PUT обмен считался удачей — дожим гас,
+  // а операции ждали в outbox следующей правки. Начатая и не удавшаяся
+  // публикация — неудача обмена наравне с корневой (noteCasExchangeOutcome
+  // в finally ниже). Публикация, которая не начиналась — публиковать нечего,
+  // чтение узла не удалось, слияние отвергнуто хранилищем, — в исход не
+  // входит, как раньше.
+  let plannerAttempted = false;
+  let plannerResponse = null;
   if (plannerPublishNode(loadPlannerEnvelope(), plannerOwnerUid())) {
     let plannerKnown = false;
     try {
@@ -528,7 +543,10 @@ export async function syncToCloudNow() {
     } catch (e) {
       plannerKnown = false;
     }
-    if (plannerKnown) await publishPlannerSnapshot();
+    if (plannerKnown) {
+      plannerAttempted = true;
+      plannerResponse = await publishPlannerSnapshot();
+    }
   }
 
   // Кольцо условной записи (ТЗ §1.4.2): PUT с If-Match по последнему
@@ -637,7 +655,7 @@ export async function syncToCloudNow() {
     // Исход учитывается всегда, включая return из try: успех гасит фоновый
     // дожим, 412/сеть — взводят. Вызов из syncToCloudNow, но сам дожим потом
     // идёт только через syncToCloud (fireCasRetry).
-    noteCasExchangeOutcome(casResponse, casThrew);
+    noteCasExchangeOutcome(casResponse, casThrew, plannerAttempted, plannerResponse);
   }
 }
 // Тело PUT. Привычки берём локальные — кроме одного случая: сверка ни разу
