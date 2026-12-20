@@ -3,9 +3,11 @@
 // Проблема: mergeHabitsById аддитивен — привычка, удалённая на устройстве A,
 // воскресает с сервера (ветка extra чужого снимка). removeHabit не оставлял
 // следа. Решение: localStorage-ключ youplanner.tombstones — { habitId: ts }.
-// Ветка extra не привозит привычку, чьё надгробие не старше метки раздела
-// habits снимка (консервативно: равные метки — не привозить); метка раздела
-// новее надгробия — чужая правка привычки победила, привычка возрождается.
+// Ветка extra не привозит привычку с настоящим надгробием — всегда,
+// независимо от метки раздела habits снимка (аудит 2026-12-16, №45; семантика
+// изменена решением владельца): удаление выигрывает у устройства, которое его
+// не видело. Прежнее правило сравнивало надгробие с меткой раздела, а метка —
+// время публикации всего раздела, не правки привычки.
 // Надгробия синхронизируются новым необязательным разделом tombstones
 // (слияние по max(ts) — надгробие никогда не «воскрешается»); в файловые
 // бэкапы раздел не входит (версия формата не растёт).
@@ -120,12 +122,12 @@ test('mergeTombstonesById: надгробие никогда не воскреш
   assert.deepEqual(mergeTombstonesById([1], 'мусор'), {});
 });
 
-// ── Ветка extra: надгробие против метки раздела habits ──────────────────────
+// ── Ветка extra: надгробие блокирует привоз ────────────────────────────────
 
 test('mergeHabitsById: надгробие не старше метки раздела — привычка не привозится', () => {
   const opts = { tombstones: { h9: DELETE_TS }, sectionTs: DELETE_TS };
   assert.deepEqual(mergeHabitsById([], [habit({ id: 'h9' })], true, opts), [],
-    'равные метки должны блокировать привоз (консервативно)');
+    'надгробие должно блокировать привоз');
   const older = { tombstones: { h9: DELETE_TS }, sectionTs: DELETE_TS - 1 };
   assert.deepEqual(mergeHabitsById([], [habit({ id: 'h9' })], true, older), []);
   // Присутствующая локально привычка надгробием не выбрасывается: ветка
@@ -135,9 +137,12 @@ test('mergeHabitsById: надгробие не старше метки разд�
     'надгробие не должно удалять присутствующую привычку');
 });
 
-test('mergeHabitsById: метка раздела новее надгробия — привычка возрождается', () => {
+test('mergeHabitsById: метка раздела новее надгробия — привычка всё равно не привозится', () => {
+  // №45: метка раздела — время публикации ВСЕГО раздела, а не правки этой
+  // привычки; публикация устройства, не видевшего удаления, не отменяет его
   const opts = { tombstones: { h9: DELETE_TS }, sectionTs: DELETE_TS + 1 };
-  assert.deepEqual(mergeHabitsById([], [habit({ id: 'h9' })], true, opts).map(function (h) { return h.id; }), ['h9']);
+  assert.deepEqual(mergeHabitsById([], [habit({ id: 'h9' })], true, opts), [],
+    'метка раздела новее надгробия — а привычка возродилась');
   // Без надгробий — прежнее поведение
   assert.deepEqual(mergeHabitsById([], [habit({ id: 'h9' })], true).map(function (h) { return h.id; }), ['h9']);
 });
@@ -222,15 +227,19 @@ test('mergeCloudIntoLocal: удалил на устройстве A — прив
   assert.deepEqual(merged.tombstones, { h9: DELETE_TS });
 });
 
-test('mergeCloudIntoLocal: sectionTs новее надгробия — привычка возрождается', () => {
+test('mergeCloudIntoLocal: sectionTs новее надгробия — привычка всё равно не возрождается', () => {
   const local = baseLocal();
   local.tombstones = { h9: DELETE_TS };
   const cloud = baseCloud();
-  // Чужая правка раздела habits случилась ПОСЛЕ удаления: она победила
+  // Чужая публикация раздела habits случилась ПОСЛЕ удаления — но с устройства,
+  // которое удаления не видело: метка раздела не говорит о правке этой привычки
+  // (№45). Удаление выигрывает, надгробие уходит наверх этим же PUT.
   cloud.sectionTs.habits = DELETE_TS + 1;
   cloud.habits = [habit(), habit({ id: 'h9' })];
   const merged = merge(local, cloud);
-  assert.deepEqual(merged.habits.map(function (h) { return h.id; }), ['h1', 'h9']);
+  assert.deepEqual(merged.habits.map(function (h) { return h.id; }), ['h1'],
+    'привычка возродилась из публикации устройства, не видевшего удаления');
+  assert.deepEqual(merged.tombstones, { h9: DELETE_TS });
 });
 
 test('mergeCloudIntoLocal: надгробия сливаются по max(ts), снимок без раздела их не трогает', () => {

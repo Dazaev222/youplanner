@@ -581,10 +581,11 @@ export { mergeTombstonesById };
 // оставляло привычку в списке, pruneResolvedTombstones стирал «противоречащее»
 // надгробие (js/data/habits.js), и PUT возвращал удалённую привычку на сервер:
 // удаление отменялось первым же обменом.
-// Метка раздела (sectionTs) здесь, в отличие от ветки extra ниже, не
-// участвует: метка раздела habits — время ПУБЛИКАЦИИ снимка (syncBody), она
-// всегда не старше его собственных надгробий, и guard «ts >= sectionTs»
-// сделал бы очистку мёртвым кодом. Привычка, ВЕРНУВШАЯСЯ на сервер (есть в
+// Метка раздела (sectionTs) здесь не участвует — как и в ветке extra ниже
+// (№45): надгробие блокирует привычку независимо от меток. Прежний guard
+// «ts >= sectionTs» был бы здесь мёртвым кодом: метка раздела habits — время
+// ПУБЛИКАЦИИ снимка (syncBody), она всегда не старше его собственных
+// надгробий. Привычка, ВЕРНУВШАЯСЯ на сервер (есть в
 // cloudHabits), не выбрасывается — её судьбу решает совпадение id по правилам
 // cloudWins, как раньше. Правка без сети (pending) не спасает привычку от
 // чужого надгробия: удаление — тоже правка, и спор решается в его пользу.
@@ -621,21 +622,23 @@ export function clearStaleCache(localHabits, tombstones, cloudHabits) {
 // при cloudWins объект сервера, иначе локальный — список и так видел
 // серверную версию при прошлой сверке.
 //
-// opts.tombstones и opts.sectionTs (необязательно, B.3): ветка extra не
-// привозит привычку, чьё надгробие не старше метки раздела habits снимка —
-// иначе удалённая на этом устройстве привычка воскресала бы с сервера.
-// Метка раздела НОВЕЕ надгробия — чужая правка привычки победила, привычка
-// привозится как раньше; равные метки читаются консервативно — удаление
-// считается последней известной правкой, привычка не привозится.
+// opts.tombstones (необязательно, B.3): ветка extra не привозит привычку с
+// настоящим надгробием — иначе удалённая привычка воскресала бы с сервера.
+// Надгробие блокирует привоз ВСЕГДА, независимо от меток (аудит 2026-12-16,
+// №45; семантика изменена решением владельца): удаление выигрывает у
+// устройства, которое его не видело. Прежнее правило сравнивало надгробие с
+// меткой раздела habits снимка, а метка — время публикации ВСЕГО раздела
+// (syncBody), не правки этой привычки: любое изменение привычек на другом
+// устройстве, сделанное вслепую, возвращало удалённую привычку, а
+// pruneResolvedTombstones следом снимал надгробие. Тот же запрет, что в
+// adoptServerHabitsIfLocalEmpty (js/sync/sync.js).
 export function mergeHabitsById(localHabits, cloudHabits, cloudWins, opts) {
   const options = opts || {};
   const tombstones = options.tombstones || {};
-  const sectionTs = Number(options.sectionTs) || 0;
   const tombstoned = function (id) {
+    // Блокирует только настоящая метка (число); мусорная — нет
     const ts = tombstones[id];
-    // Мусорная метка (не число) не блокирует: блокирует только настоящая
-    if (typeof ts !== 'number' || !Number.isFinite(ts)) return false;
-    return ts >= sectionTs;
+    return typeof ts === 'number' && Number.isFinite(ts);
   };
   const local = Array.isArray(localHabits) ? localHabits : [];
   const cloud = Array.isArray(cloudHabits) ? cloudHabits : [];
@@ -955,7 +958,6 @@ export function mergeCloudIntoLocal(local, cloud, opts) {
         if (row.validate(value) && hasData(value)) {
           merged[row.name] = mergeHabitsById(local.habits, value, !pendingSections.habits, {
             tombstones: tombstonesForMerge,
-            sectionTs: sectionTsOf(cloud, row.name, cloudTs),
           });
         }
         break;
