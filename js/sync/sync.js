@@ -5,8 +5,8 @@ import { DEFAULT_HABITS, defaultHabit, loadHabits, loadTombstones, pruneResolved
 import { normalizeHabitArchive } from '../data/habit-archive.js';
 import { markMigration, migratePressHabit } from '../data/migrations.js';
 import { loadPrayer } from '../data/prayer.js';
-import { loadQaza, loadQazaLog } from '../data/qaza.js';
-import { loadRecords } from '../data/records.js';
+import { QAZA_STORAGE_KEY, loadQaza, loadQazaLog, qazaClearBroken, qazaKeyBroken, replayQazaMarks } from '../data/qaza.js';
+import { loadRecords, recordsClearBroken, recordsKeyBroken } from '../data/records.js';
 import { loadSchedule } from '../data/schedule.js';
 import { loadSleep } from '../data/sleep.js';
 import {
@@ -18,12 +18,12 @@ import { safeSetItem } from '../core/storage.js';
 import { timeoutGuard } from '../core/dom.js';
 // Ядро sync-слоя: константы Firebase, флаги состояния и валидаторы снимка
 // (слито из data/sync.js, sync/state.js и sync/validators.js, этап Y2)
-import { BACKUP_ETAG_KEY, BACKUP_LIMIT, BACKUP_MIN_INTERVAL_MS, FIREBASE_BACKUPS_URL, FIREBASE_PLANNER_URL, FIREBASE_URL, SYNC_DEBOUNCE_MS, SYNC_TS_KEY, clearSyncPending, hasData, hasSyncPending, loadBackupEtag, saveNormalized, setSyncing, syncTs, syncing } from './core.js';
-import { normalizePlannerV1, sectionTsOf } from './merge.js';
+import { BACKUP_ETAG_KEY, BACKUP_LIMIT, BACKUP_MIN_INTERVAL_MS, FIREBASE_BACKUPS_URL, FIREBASE_PLANNER_URL, FIREBASE_URL, SYNC_DEBOUNCE_MS, SYNC_TS_KEY, clearSyncPending, hasData, hasSyncPending, loadBackupEtag, saveNormalized, setSyncing, syncTs, syncing, validCloudQaza, validCloudRecords } from './core.js';
+import { mergeRecordsByDay, normalizePlannerV1, sectionTsOf, unwrapSection } from './merge.js';
 import { refreshAuthToken, getAuthToken, hasSessionRefreshToken } from '../data/firebase-auth.js';
 // Движки применения (АДР 2026-11-08): путь снимка и путь гонки вынесены
 // из этого файла; здесь — транспорт, гейты новизны и состояние обменов.
-import { applyCloudData, planPlannerApply, plannerNodeUnsupported } from './apply-engine.js';
+import { applyCloudData, planPlannerApply, plannerNodeUnsupported, writeStaged } from './apply-engine.js';
 import { applyMergedFromCloud } from './merge-engine.js';
 // Публичный API сохраняется: planPlannerApply импортирует data/backup.js,
 // applyCloudData достают тесты и песочницы.
@@ -744,6 +744,100 @@ function computeSectionTs(name, ts, cloudTs, localWriteTs) {
   return Math.max(ts, cloudTs || 0, localWriteTs);
 }
 
+// Значения records и qaza для тела PUT — с восстановлением разделов, чей
+// локальный ключ оказался битым (аудит 2026-12-16, №48; маркеры —
+// recordsKeyBroken и qazaKeyBroken в js/data/records.js и js/data/qaza.js).
+// Прежде такой раздел уходил наверх как прочитался — пустым или одной новой
+// отметкой, — и затирал серверную копию. Теперь раздел собирается заново из
+// снимка, прочитанного в этом же обмене, с локальными правками поверх, и
+// устройство пишет себе ровно то, что отправляет.
+//
+//   снимок неизвестен (узел не прочитан)   — маркер на месте, уходит локальное
+//                                           состояние: защитить нечем;
+//   в снимке раздела нет                   — защищать нечего: маркер снимается,
+//                                           уходит локальное состояние;
+//   раздел есть и валиден                  — восстановление: записи —
+//                                           объединение по полям (поля сервера
+//                                           и локальные правки, в споре
+//                                           побеждает локальное), каза —
+//                                           серверное состояние с наложенными
+//                                           отметками; пишется в хранилище той
+//                                           же атомарной записью, что и приём
+//                                           снимка (writeStaged);
+//   раздел есть, но не проходит валидатор  — уходит как прочитан: непонятое не
+//                                           затирается (та же дисциплина, что у
+//                                           planner-узла версии новее нашей,
+//                                           №47); маркер остаётся до валидного
+//                                           раздела.
+//
+// Отказ хранилища при записи (квота): storage:error эмитит writeStaged, тело
+// всё равно несёт собранное — сервер получает лучшее из известного, — а маркер
+// остаётся: следующий обмен повторит восстановление.
+function recoverBrokenSections(previous) {
+  const snapshot = previous && typeof previous === 'object' ? previous : null;
+  const localRecords = loadRecords();
+  const localQaza = loadQaza();
+  const stage = [];
+  let records = localRecords;
+  let qaza = publishSectionEnvelope('qaza', localQaza);
+  let recordsRecovered = false;
+  let qazaRecovered = false;
+
+  if (snapshot && recordsKeyBroken()) {
+    const server = snapshot.records;
+    if (server === undefined || server === null) {
+      recordsClearBroken();
+    } else if (!validCloudRecords(server)) {
+      records = server;
+    } else {
+      // Объединение по полям — двумя вызовами mergeRecordsByDay: первый
+      // приводит серверные дни (без значений удалённых привычек), второй
+      // накладывает локальные правки — в спорящих полях побеждает локальное,
+      // остальные поля серверного дня остаются. Одним вызовом не выйти:
+      // cloudWins=false оставил бы день целиком локальным и потерял бы
+      // остальные поля этого дня, cloudWins=true — наоборот, отдал бы спор
+      // серверной стороне.
+      const tombstones = loadTombstones();
+      records = mergeRecordsByDay(
+        mergeRecordsByDay({}, server, false, { tombstones: tombstones }),
+        localRecords, true, { tombstones: tombstones });
+      stage.push({ key: STORAGE_KEYS.records, value: JSON.stringify(records), section: 'records' });
+      recordsRecovered = true;
+    }
+  }
+
+  if (snapshot && qazaKeyBroken()) {
+    const incoming = unwrapSection(snapshot.qaza);
+    if (incoming.v === undefined || incoming.v === null) {
+      qazaClearBroken();
+    } else if (!validCloudQaza(incoming.v)) {
+      qaza = snapshot.qaza;
+    } else {
+      // Отметки, сделанные при битом ключе, накладываются на серверное
+      // состояние (решение владельца 20.12.2026: воспроизвести, а не
+      // отбросить — иначе в журнале и счётчике дня остались бы следы отметки,
+      // которой нет)
+      const restored = replayQazaMarks(incoming.v, localQaza.history);
+      stage.push({ key: QAZA_STORAGE_KEY, value: JSON.stringify(restored), section: 'qaza' });
+      qazaRecovered = true;
+      // Без локальных отметок состояние равно серверному — его конверт уходит
+      // как прочитан, с серверной меткой записи
+      qaza = localQaza.history.length > 0
+        ? publishSectionEnvelope('qaza', restored)
+        : snapshot.qaza;
+    }
+  }
+
+  if (stage.length > 0 && writeStaged(stage)) {
+    if (recordsRecovered) recordsClearBroken();
+    if (qazaRecovered) qazaClearBroken();
+    // Восстановленные разделы уже в хранилище: подписчик sync:applied
+    // перечитает состояние и перерисует, как после приёма снимка
+    bus.emit('sync:applied');
+  }
+  return { records: records, qaza: qaza };
+}
+
 function syncBody(ts, previous) {
   setSyncing(true);
   try {
@@ -751,16 +845,19 @@ function syncBody(ts, previous) {
     if (!cloudReachable && !hasData(habits) && previous && hasData(previous.habits)) {
       habits = previous.habits;
     }
+    // Разделы с битым ключом восстанавливаются из только что прочитанного
+    // снимка (№48): уходит собранное, а не пустота или одна новая отметка
+    const recovered = recoverBrokenSections(previous);
     const body = {
       habits: habits,
-      records: loadRecords(),
+      records: recovered.records,
       // Цельные разделы — в конвертах {v, ts} (P1-3): приёмник сравнивает
       // метки записи разделов и не затирает свежую локальную правку старым
       // снимком. Для старых клиентов форма раздела меняется: их валидаторы
       // отвергнут объект {v, ts} целиком — их данные от этого не портятся,
       // но обновления этих разделов от новой версии они не получат (принятый
       // аудитом компромисс: «новый формат побеждает при первом же обмене»).
-      qaza: publishSectionEnvelope('qaza', loadQaza()),
+      qaza: recovered.qaza,
       prayer: publishSectionEnvelope('prayer', loadPrayer() || {}),
       // Счётчика нет — наверх уходит null. Ноль счётчиком быть не перестаёт:
       // объект с remaining: 0 остаётся объектом и уезжает как есть.

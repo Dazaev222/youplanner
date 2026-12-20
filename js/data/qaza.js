@@ -588,3 +588,41 @@ export function undoQazaDone(qaza, today) {
   }
   return true;
 }
+
+// Накладывает отметки, сделанные при битом ключе, на серверное состояние каза
+// (аудит 2026-12-16, №48; решение владельца: воспроизвести, а не отбросить —
+// иначе в журнале и счётчике дня остались бы следы отметки, которой нет).
+// Пока ключ был битым, отметки шли от стартовой очереди, и их остатки ни о
+// чём не говорят; говорит сама история за сегодня — она и переносится.
+// Те же переходы, что markQazaDone и addMissedQaza, но без записей в журнал и
+// записи: они сделаны в момент отметки. Выполнение уменьшает остаток (не ниже
+// нуля: на сервере этот намаз мог быть исчерпан) и сдвигает курсор дальше по
+// кругу; ручное добавление растит остаток и курсор не трогает. Возвращает
+// новую копию: серверное состояние не мутируется.
+export function replayQazaMarks(base, marks) {
+  const qaza = copyQaza(base);
+  const list = Array.isArray(marks) ? marks : [];
+  for (let i = 0; i < list.length; i++) {
+    const mark = list[i];
+    if (!mark || NAMAZ_ORDER.indexOf(mark.namaz) === -1 || typeof mark.date !== 'string') continue;
+    const key = mark.namaz;
+    const manual = mark.source === QAZA_SOURCE_MANUAL;
+    qaza.remaining[key] = manual
+      ? qaza.remaining[key] + 1
+      : Math.max(0, qaza.remaining[key] - 1);
+    qaza.history.push({
+      namaz: key,
+      date: mark.date,
+      source: manual ? QAZA_SOURCE_MANUAL : QAZA_SOURCE_DONE,
+    });
+    if (manual) {
+      // Если очередь была исчерпана, курсор стоял на нулевом остатке
+      normalizeQazaCursor(qaza);
+    } else {
+      qaza.cursor = nextQazaIndex(qaza, NAMAZ_ORDER.indexOf(key));
+    }
+  }
+  // Курсор не должен указывать на намаз с нулевым остатком
+  normalizeQazaCursor(qaza);
+  return qaza;
+}
