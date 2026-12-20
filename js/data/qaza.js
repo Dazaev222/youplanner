@@ -49,6 +49,38 @@ export const DEFAULT_QAZA = {
 export const QAZA_LOG_KEY = 'youplanner.qaza.log';
 // Версия схемы журнала. 1 — записи с полем source, как у истории уразы (§5).
 export const QAZA_LOG_VERSION = 1;
+// Ключ-маркер битого состояния каза (аудит 2026-12-16, №48) — тот же механизм,
+// что у записей (RECORDS_BROKEN_KEY, js/data/records.js): исходное битое
+// значение как есть, живёт в localStorage до восстановления раздела из
+// серверного снимка (js/sync/sync.js, syncBody); локальная запись и
+// перезагрузка страницы его не сбрасывают.
+export const QAZA_BROKEN_KEY = 'youplanner.qaza.broken';
+// Память модуля — на случай, когда маркер не удалось записать (квота).
+let qazaBroken = false;
+function markQazaBroken(raw) {
+  qazaBroken = true;
+  try {
+    localStorage.setItem(QAZA_BROKEN_KEY, String(raw));
+  } catch (e) {
+    // глотаем: признак остаётся в памяти до перезагрузки страницы
+  }
+}
+export function qazaKeyBroken() {
+  if (qazaBroken) return true;
+  try {
+    return localStorage.getItem(QAZA_BROKEN_KEY) !== null;
+  } catch (e) {
+    return false;
+  }
+}
+export function qazaClearBroken() {
+  qazaBroken = false;
+  try {
+    localStorage.removeItem(QAZA_BROKEN_KEY);
+  } catch (e) {
+    // глотаем: недоступное хранилище — то же самое, что стёртое
+  }
+}
 
 // Копия состояния каза с проверкой типов. Возвращает новые объекты,
 // чтобы правки никогда не задели константу DEFAULT_QAZA.
@@ -155,10 +187,13 @@ export function loadQaza(skipSave = false) {
     parsed = null;   // битый JSON — ниже вернётся временный дефолт
   }
 
-  // Битые данные (не распарсилось или не объект): хранилище не трогаем,
-  // данные важнее дефолта. copyQaza дальше разбирает любой объект без
-  // бросков — защитные проверки уже внутри
-  if (!parsed || typeof parsed !== 'object') {
+  // Битые данные (не распарсилось, не объект или массив): хранилище не трогаем,
+  // данные важнее дефолта, и отмечаем ключ маркером (qazaKeyBroken) —
+  // восстановление делает syncBody. Массив прежде проходил проверку «объект»:
+  // copyQaza разбирал его в нули, и запись нормализации ниже клала нули
+  // поверх ключа (№48).
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    markQazaBroken(raw);
     return copyQaza(DEFAULT_QAZA);
   }
 

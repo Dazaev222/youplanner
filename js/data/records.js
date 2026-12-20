@@ -53,15 +53,53 @@ export function invalidateRecordsCache() {
   // пересчитаться с нуля
   touchRecordsVersion();
 }
-// Возвращает объект записей. Битый JSON или не-объект → пустой объект.
+// Ключ-маркер битого раздела записей (аудит 2026-12-16, №48). В основном ключе
+// лежало нечитаемое значение, а первая же отметка перезаписывает его частичными
+// данными — после этого по самому ключу поломку уже не увидеть, и PUT унёс бы
+// на сервер одну новую отметку вместо всей истории. Маркер хранит исходное
+// битое значение как есть и живёт в localStorage: перезагрузка страницы его не
+// стирает. Снимает его только восстановление раздела из серверного снимка
+// (js/sync/sync.js, syncBody) — локальная запись не вправе.
+export const RECORDS_BROKEN_KEY = 'youplanner.records.broken';
+// Память модуля — на случай, когда маркер не удалось записать (квота): до
+// перезагрузки страницы признак живёт хотя бы здесь.
+let recordsBroken = false;
+function markRecordsBroken(raw) {
+  recordsBroken = true;
+  try {
+    localStorage.setItem(RECORDS_BROKEN_KEY, String(raw));
+  } catch (e) {
+    // глотаем: признак остаётся в памяти до перезагрузки страницы
+  }
+}
+export function recordsKeyBroken() {
+  if (recordsBroken) return true;
+  try {
+    return localStorage.getItem(RECORDS_BROKEN_KEY) !== null;
+  } catch (e) {
+    return false;
+  }
+}
+export function recordsClearBroken() {
+  recordsBroken = false;
+  try {
+    localStorage.removeItem(RECORDS_BROKEN_KEY);
+  } catch (e) {
+    // глотаем: недоступное хранилище — то же самое, что стёртое
+  }
+}
+// Возвращает объект записей. Битый JSON, не-объект или массив → пустой
+// объект, а ключ отмечается маркером (recordsKeyBroken): чтение ничего не
+// пишет, но и поломку больше не скрыть первой же записью.
 // Возвращает общий кэш-объект. Мутирующие пути (setRecord, removeHabit)
 // опираются на то, что это тот же объект, что потом уходит в saveRecords.
 // Наружу этот объект не передавай и не мутируй без отката.
 export function loadRecords() {
   if (recordsCache !== null) return recordsCache;
 
+  let raw = null;
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS.records);
+    raw = localStorage.getItem(STORAGE_KEYS.records);
     if (!raw) {
       recordsCache = {};
       return recordsCache;
@@ -69,6 +107,7 @@ export function loadRecords() {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       recordsCache = {};
+      markRecordsBroken(raw);
       return recordsCache;
     }
     // День может приехать битым (null вместо объекта) с чужого устройства
@@ -87,6 +126,9 @@ export function loadRecords() {
     return recordsCache;
   } catch (e) {
     recordsCache = {};
+    // Значение прочитано, но не разобрано — та же поломка, что не-объект выше.
+    // raw пуст, если не сработало само хранилище — это не поломка раздела.
+    if (raw) markRecordsBroken(raw);
     return recordsCache;
   }
 }
