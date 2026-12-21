@@ -976,7 +976,10 @@ function buildComposerOverlay() {
   form.addEventListener('keydown', event => {
     // Enter в заголовке = «добавить», Shift+Enter = перенос строки. В эталоне
     // отправка именно с клавиатуры, и мышкой по экрану никто не обязан
-    // попадать по галочке.
+    // попадать по галочке. IME-композиция (китайский/японский ввод): Enter в
+    // это время подтверждает выбор вариантов, а не создаёт задачу (№55;
+    // isComposing — как в обработчиках клавиатуры 15e3fde).
+    if (event.isComposing) return;
     if (event.key === 'Enter' && !event.shiftKey && event.target === title) {
       event.preventDefault();
       submitDraft();

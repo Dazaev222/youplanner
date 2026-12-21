@@ -700,6 +700,33 @@ test('А2.8 успешная запись создаёт ровно одну з�
   assert.equal(app.context.matrixDebugState().tasks.length, 1);
 });
 
+// №55: Enter во время IME-композиции подтверждает выбор вариантов ввода, а не
+// отправляет форму создания задачи (как в обработчиках клавиатуры 15e3fde).
+test('№55 IME Enter в заголовке не создаёт задачу, обычный Enter — создаёт', (t) => {
+  const app = loadApp();
+  const dom = installMatrixDom(app);
+  app.context.renderMatrixView();
+  openVia(dom, 'q2');
+
+  const title = oneByClass(dom.host, 'matrix-composer-title');
+  const form = oneByClass(dom.host, 'matrix-composer');
+  title.value = 'Набор через IME';
+  title.fire('input');
+  // Fake DOM не всплывает события: keydown из заголовка доходит до обработчика
+  // формы только так, как его кидает браузер, — с target === title.
+  form.fire('keydown', { key: 'Enter', shiftKey: false, isComposing: true, target: title });
+
+  assert.equal(app.context.loadTasks().length, 0,
+    'Enter во время IME-композиции не имеет права создавать задачу');
+  assert.equal(composerSheets(dom).length, 1, 'лист создания остаётся открытым');
+
+  form.fire('keydown', { key: 'Enter', shiftKey: false, isComposing: false, target: title });
+
+  const saved = app.context.loadTasks();
+  assert.equal(saved.length, 1, 'обычный Enter обязан создать задачу как раньше');
+  assert.equal(saved[0].title, 'Набор через IME');
+});
+
 /* ========================================================================= */
 /* А2.9 — правила закрытия листа                                             */
 /* ========================================================================= */
