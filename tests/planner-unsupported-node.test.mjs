@@ -244,6 +244,40 @@ test('№47: битая метка версии (не число новее на
   assert.equal(JSON.stringify(app.run('globalThis.__plannerRejected')), '[{"unsupported":false}]');
 });
 
+// Б-2: тост о неподдерживаемой версии planner-узла. Событие приходит на
+// каждой сверке и попытке публикации, поэтому тост — один раз за сеанс, а
+// текст называет причину (Матрица не публикуется) и действие (обновить
+// приложение).
+test('Б-2: planner:rejected с unsupported: true показывает тост один раз за сеанс', () => {
+  const app = loadApp();
+  app.run('bus.emit("planner:rejected", { unsupported: true })');
+  assert.equal(app.toastNode.hidden, false,
+    'тост о неподдерживаемой версии planner-узла не показан');
+  assert.match(app.toastNode.textContent, /Матриц/i,
+    'тост обязан назвать причину — Матрица не публикуется');
+  assert.match(app.toastNode.textContent, /обновите приложение/i,
+    'тост обязан назвать действие — обновить приложение');
+
+  // Сброс тоста как после скрытия по таймеру: повторное событие не должно
+  // показать его снова — один раз за сеанс.
+  app.toastNode.hidden = true;
+  app.toastNode.textContent = '';
+  app.run('bus.emit("planner:rejected", { unsupported: true })');
+  assert.equal(app.toastNode.hidden, true, 'повторное событие продублировало тост');
+  assert.equal(app.toastNode.textContent, '', 'повторное событие переписало тост');
+  app.run('hideToast()');
+});
+
+test('Б-2: planner:rejected без unsupported тост не показывает', () => {
+  const app = loadApp();
+  app.run('bus.emit("planner:rejected", { unsupported: false })');
+  app.run('bus.emit("planner:rejected", {})');
+  app.run('bus.emit("planner:rejected")');
+  assert.equal(app.toastNode.hidden, true,
+    'событие без unsupported: true не должно показывать тост');
+  assert.equal(app.toastNode.textContent, '');
+});
+
 test('№47: сверка с planner-узлом новой версии оставляет локальный конверт целым', async () => {
   const fetchImpl = makeFetch({
     plannerNode: FUTURE_NODE,

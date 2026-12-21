@@ -123,6 +123,11 @@ let deniedToastShown = false;
 // «Синхронизация запрещена». Один раз за сессию — та же семантика, что у
 // deniedToastShown ниже.
 let authExpiredToastShown = false;
+// Тост «Матрица не публикуется…» уже показан: planner:rejected с
+// unsupported: true приходит на каждой сверке и на каждой попытке публикации
+// (js/sync/sync.js), поэтому один раз за сеанс — та же семантика, что у
+// deniedToastShown выше.
+let plannerUnsupportedToastShown = false;
 
 /* ---------- Экспорт и импорт данных -------------------------------------- */
 
@@ -868,6 +873,18 @@ bus.on('sync:auth-expired', function () {
   authExpiredToastShown = true;
   renderOwnerSettings();
   showErrorToast('Сессия истекла, войдите заново');
+});
+bus.on('planner:rejected', function (payload) {
+  // plannerV1: узел на сервере записан версией новее нашей — публикация
+  // запрещена, иначе PUT затёр бы чужие данные снимком нашей версии
+  // (js/sync/apply-engine.js, planPlannerApply). Без этой надписи человек не
+  // знал бы, почему Матрица не выгружается. Без признака unsupported узел
+  // лишь не прочитан, публикация идёт как раньше, — тост не нужен. Тост один
+  // раз за сеанс: событие приходит на каждой сверке и попытке публикации.
+  if (!payload || payload.unsupported !== true) return;
+  if (plannerUnsupportedToastShown) return;
+  plannerUnsupportedToastShown = true;
+  showErrorToast('Матрица не публикуется: данные на сервере новее этого приложения — обновите приложение');
 });
 
 document.addEventListener('DOMContentLoaded', init);
