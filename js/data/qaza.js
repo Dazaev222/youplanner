@@ -626,3 +626,24 @@ export function replayQazaMarks(base, marks) {
   normalizeQazaCursor(qaza);
   return qaza;
 }
+// Пересчёт счётчика дня (h6) после наложения битого журнала на серверную
+// очередь (js/sync/sync.js, recoverBrokenSections). Дни берутся только из
+// НЕручных отметок: ровно их писали markQazaDone/undoQazaDone; ручные пропуски
+// счётчик не трогают. Мутирует переданный объект записей и возвращает число
+// дней, которым значение h6 обновилось.
+export function recomputeQazaH6(records, qaza, marks) {
+  if (!records) return 0;
+  const dates = [];
+  const list = Array.isArray(marks) ? marks : [];
+  for (let i = 0; i < list.length; i++) {
+    const m = list[i];
+    if (!m || m.source === QAZA_SOURCE_MANUAL) continue;
+    if (typeof m.date === 'string' && dates.indexOf(m.date) === -1) dates.push(m.date);
+  }
+  for (let i = 0; i < dates.length; i++) {
+    const d = dates[i];
+    records[d] = records[d] || {};
+    records[d][QAZA_HABIT_ID] = qazaDoneCount(qaza, d);
+  }
+  return dates.length;
+}

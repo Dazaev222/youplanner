@@ -332,3 +332,133 @@ test('№48: снимок новее последней сверки лечит 
   assert.equal(app.context.recordsKeyBroken(), false);
   assert.equal(app.context.qazaKeyBroken(), false);
 });
+
+// ── Б-3: h6 после наложения журнала каза при битом ключе ────────────────────
+// replayQazaMarks переносит отметки в очередь и историю, но счётчик дня h6
+// не пересчитывает. После восстановления recomputeQazaH6 считает h6 той же
+// формулой, что markQazaDone/undoQazaDone (qazaDoneCount по неручным отметкам
+// дня), и записи пишутся только если хоть один день изменился.
+
+test('Б-3: битый ключ каза — h6 пересчитан по наложенному журналу (сервер + локальная отметка)', async () => {
+  const cloud = cloudSnapshot();
+  const fetchImpl = makeFetch(cloud);
+  const app = deviceWithBrokenKeys(fetchImpl);
+  const today = app.context.kazaDayFor(new Date());
+  // На сервере сегодня уже выполнен один намаз: история и h6 записей согласованы
+  cloud.qaza.v.history.push({ namaz: 'fajr', date: today, source: 'done' });
+  cloud.records[today] = { h6: 1 };
+  // Локально при битом ключе выполнена ещё одна отметка сегодня
+  const qaza = app.context.loadQaza();
+  assert.equal(app.context.markQazaDone(qaza, today), true, 'markQazaDone не удался');
+
+  await app.context.syncToCloud();
+
+  const body = fetchImpl.rootPuts[0];
+  const doneToday = body.qaza.v.history.filter(function (m) {
+    return m.date === today && m.source === 'done';
+  });
+  assert.equal(doneToday.length, 2,
+    'в журнале после наложения не две неручные отметки дня');
+  assert.equal(body.records[today].h6, 2,
+    'h6 не пересчитан по наложенному журналу: серверная и локальная отметки должны сложиться');
+  assert.equal(JSON.parse(app.sandbox.localStorage.getItem(recordsKey(app)))[today].h6, 2,
+    'локальные записи расходятся с отправленными после пересчёта h6');
+});
+
+test('Б-3: recomputeQazaH6 — только ручные отметки: 0, записи и h6 не тронуты', () => {
+  const app = loadApp();
+  const records = { '2026-12-20': { h6: 7, h1: true } };
+  const qaza = {
+    version: 3, cursor: 0,
+    remaining: { fajr: 5, zuhr: 5, asr: 5, maghrib: 5, isha: 5 },
+    history: [{ namaz: 'zuhr', date: '2026-12-20', source: 'manual' }],
+  };
+
+  const changed = app.context.recomputeQazaH6(records, qaza,
+    [{ namaz: 'zuhr', date: '2026-12-20', source: 'manual' }]);
+
+  assert.equal(changed, 0, 'ручные отметки не должны считаться изменением h6');
+  assert.deepEqual(JSON.parse(JSON.stringify(records)), { '2026-12-20': { h6: 7, h1: true } },
+    'recomputeQazaH6 тронул записи при одних ручных отметках');
+});
+
+test('Б-3: recomputeQazaH6 без отметок — 0, записи не тронуты', () => {
+  const app = loadApp();
+  const records = { '2026-12-20': { h6: 3 } };
+  const qaza = {
+    version: 3, cursor: 0,
+    remaining: { fajr: 5, zuhr: 5, asr: 5, maghrib: 5, isha: 5 },
+    history: [],
+  };
+
+  assert.equal(app.context.recomputeQazaH6(records, qaza, []), 0);
+  assert.equal(app.context.recomputeQazaH6(records, qaza, undefined), 0);
+  assert.deepEqual(JSON.parse(JSON.stringify(records)), { '2026-12-20': { h6: 3 } },
+    'recomputeQazaH6 тронул записи без отметок');
+});
+
+test('Б-3: битый ключ каза, только ручная отметка — h6 не меняется, записи не перезаписываются', async () => {
+  const cloud = cloudSnapshot();
+  const fetchImpl = makeFetch(cloud);
+  const app = loadApp({ fetchImpl: fetchImpl });
+  const storage = app.sandbox.localStorage;
+  const today = app.context.kazaDayFor(new Date());
+  cloud.qaza.v.history.push({ namaz: 'fajr', date: today, source: 'done' });
+  cloud.records[today] = { h6: 1 };
+  // Записи целы и уже несут h6; битый только ключ каза
+  storage.setItem(recordsKey(app),
+    JSON.stringify({ '2026-12-01': { h1: true }, [today]: { h6: 1 } }));
+  storage.setItem(qazaKey(app), '{битый json');
+  storage.setItem(SYNC_TS_KEY, '5000');
+  const qaza = app.context.loadQaza();
+  assert.equal(app.context.addMissedQaza(qaza, 'zuhr', today), true, 'addMissedQaza не удался');
+
+  let recordWrites = 0;
+  const realSet = storage.setItem;
+  storage.setItem = function (key, value) {
+    if (key === recordsKey(app)) recordWrites += 1;
+    return realSet.call(storage, key, value);
+  };
+
+  await app.context.syncToCloud();
+
+  const body = fetchImpl.rootPuts[0];
+  assert.equal(recordWrites, 0, 'записи перезаписаны при одной ручной отметке');
+  assert.equal(body.records[today].h6, 1, 'h6 изменился от ручной отметки');
+  assert.deepEqual(JSON.parse(storage.getItem(recordsKey(app))),
+    { '2026-12-01': { h1: true }, [today]: { h6: 1 } },
+    'локальные записи изменились при одной ручной отметке');
+  assert.equal(body.qaza.v.history.filter(function (m) {
+    return m.date === today && m.source === 'manual';
+  }).length, 1, 'ручная отметка не перенесена в журнал');
+});
+
+test('Б-3: битый ключ каза без локальных отметок — h6 и записи не меняются', async () => {
+  const cloud = cloudSnapshot();
+  const fetchImpl = makeFetch(cloud);
+  const app = loadApp({ fetchImpl: fetchImpl });
+  const storage = app.sandbox.localStorage;
+  const today = app.context.kazaDayFor(new Date());
+  cloud.qaza.v.history.push({ namaz: 'fajr', date: today, source: 'done' });
+  cloud.records[today] = { h6: 1 };
+  storage.setItem(recordsKey(app),
+    JSON.stringify({ '2026-12-01': { h1: true }, [today]: { h6: 1 } }));
+  storage.setItem(qazaKey(app), '{битый json');
+  storage.setItem(SYNC_TS_KEY, '5000');
+
+  let recordWrites = 0;
+  const realSet = storage.setItem;
+  storage.setItem = function (key, value) {
+    if (key === recordsKey(app)) recordWrites += 1;
+    return realSet.call(storage, key, value);
+  };
+
+  await app.context.syncToCloud();
+
+  const body = fetchImpl.rootPuts[0];
+  assert.equal(recordWrites, 0, 'записи перезаписаны без локальных отметок');
+  assert.equal(body.records[today].h6, 1, 'h6 изменился без локальных отметок');
+  assert.deepEqual(body.qaza, cloud.qaza, 'конверт серверного каза изменён без отметок');
+  assert.deepEqual(JSON.parse(storage.getItem(recordsKey(app))),
+    { '2026-12-01': { h1: true }, [today]: { h6: 1 } });
+});

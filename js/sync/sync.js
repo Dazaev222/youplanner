@@ -5,7 +5,7 @@ import { DEFAULT_HABITS, defaultHabit, loadHabits, loadTombstones, pruneResolved
 import { normalizeHabitArchive } from '../data/habit-archive.js';
 import { markMigration, migratePressHabit } from '../data/migrations.js';
 import { loadPrayer } from '../data/prayer.js';
-import { QAZA_STORAGE_KEY, loadQaza, loadQazaLog, qazaClearBroken, qazaKeyBroken, replayQazaMarks } from '../data/qaza.js';
+import { QAZA_STORAGE_KEY, loadQaza, loadQazaLog, qazaClearBroken, qazaKeyBroken, recomputeQazaH6, replayQazaMarks } from '../data/qaza.js';
 import { loadRecords, recordsClearBroken, recordsKeyBroken } from '../data/records.js';
 import { loadSchedule } from '../data/schedule.js';
 import { loadSleep } from '../data/sleep.js';
@@ -818,7 +818,14 @@ function recoverBrokenSections(previous) {
       // отбросить — иначе в журнале и счётчике дня остались бы следы отметки,
       // которой нет)
       const restored = replayQazaMarks(incoming.v, localQaza.history);
+      // Счётчик дня (h6) при битом ключе считался от стартовой (неверной)
+      // очереди и не знал серверных отметок этого дня — пересчитываем после
+      // наложения журнала и пишем записи, если хоть один день изменился.
+      const h6Changed = recomputeQazaH6(records, restored, localQaza.history);
       stage.push({ key: QAZA_STORAGE_KEY, value: JSON.stringify(restored), section: 'qaza' });
+      if (h6Changed > 0) {
+        stage.push({ key: STORAGE_KEYS.records, value: JSON.stringify(records), section: 'records' });
+      }
       qazaRecovered = true;
       // Без локальных отметок состояние равно серверному — его конверт уходит
       // как прочитан, с серверной меткой записи
