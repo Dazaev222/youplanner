@@ -177,7 +177,7 @@ export function applyCloudData(data, ts) {
       if (row.emptyWins === 'ifLocalEmpty' && !(hasData(stored) || !hasData(local[row.name]))) continue;
       if (row.emptyWins === 'never' && !hasData(stored)) continue;
       if (row.envelope && !sectionEnvelopeWins(envelopeTs, sectionWrites[row.name], true)) continue;
-      if (row.snapshotMerge) stored = row.snapshotMerge(local[row.name], stored);
+      if (row.snapshotMerge) stored = row.snapshotMerge(local[row.name], stored, local);
       stage.push({ key: row.key, value: JSON.stringify(stored), section: row.name });
       if (row.writeTs && envelopeTs > 0) writeTsUpdates[row.name] = envelopeTs;
     }

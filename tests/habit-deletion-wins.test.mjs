@@ -250,6 +250,76 @@ test('Б-1: часы B впереди на 3 часа — удаление A н�
   assert.deepEqual(ids(appB.context.loadHabits()), ['hY']);
 });
 
+test('Б-1 (часть 2): путь снимка не привозит привычку с локальным надгробием', async () => {
+  // Снимок «старого клиента»: hX жива, метка сервера новее метки сверки A.
+  const snapshot = {
+    habits: [habit({ id: 'hX', name: 'Удалённая на A' }), habit({ id: 'hY', name: 'Моя' })],
+    records: {},
+    tombstones: {},
+    updatedAt: 9000,
+  };
+  const app = loadApp({ fetchImpl: makeFetch(snapshot) });
+  assert.equal(app.context.saveHabits([habit({ id: 'hY', name: 'Моя' })]), true);
+  assert.equal(app.context.writeTombstone('hX', 5000), true);
+  // Удаление A уже опубликовано: неотправленной правки habits нет, снимок
+  // сервера (новее метки сверки) применяется.
+  app.context.clearSyncPending();
+  app.sandbox.localStorage.setItem(SYNC_TS_KEY, '1');
+
+  await app.context.syncFromCloud();
+
+  assert.deepEqual(ids(app.context.loadHabits()), ['hY'],
+    'снимок воскресил привычку с локальным надгробием');
+  assert.equal(app.context.loadTombstones().hX, 5000,
+    'надгробие снято после приёма снимка');
+});
+
+test('Б-1 (часть 2): регрессия — снимок без надгробия привозит привычку как раньше', async () => {
+  const snapshot = {
+    habits: [habit({ id: 'hX', name: 'Пришла со снимка' })],
+    records: {},
+    tombstones: {},
+    updatedAt: 9000,
+  };
+  const app = loadApp({ fetchImpl: makeFetch(snapshot) });
+  assert.equal(app.context.saveHabits([habit({ id: 'hY', name: 'Моя' })]), true);
+  app.context.clearSyncPending();
+  app.sandbox.localStorage.setItem(SYNC_TS_KEY, '1');
+
+  await app.context.syncFromCloud();
+
+  assert.deepEqual(ids(app.context.loadHabits()), ['hX'],
+    'снимок без надгробия перестал применяться как раньше');
+});
+
+test('Б-1: регрессия — при сдвиге часов меньше часа удаление тоже выигрывает', async () => {
+  const T0 = 1800000000000;
+  const server = makeSharedServer({
+    habits: [habit({ id: 'hX', name: 'Удалённая на A' }), habit({ id: 'hY', name: 'Моя' })],
+    records: {},
+    tombstones: {},
+    updatedAt: T0,
+  });
+  const appA = loadApp({ fetchImpl: server });
+  const appB = loadApp({ fetchImpl: server });
+  appA.run(`Date.now = function () { return ${T0}; };`);
+  appB.run(`Date.now = function () { return ${T0 + 30 * 60 * 1000}; };`);
+
+  await appA.context.syncFromCloud();
+  await appB.context.syncFromCloud();
+  appB.context.saveRecords({ '2026-12-22': { hY: true } });
+  await appB.context.syncToCloud();
+  appA.context.removeHabit('hX');
+  await appA.context.syncToCloud();
+
+  await appB.context.syncFromCloud();
+  assert.deepEqual(ids(appB.context.loadHabits()), ['hY'], 'B не принял удаление');
+  await appA.context.syncFromCloud();
+  assert.deepEqual(ids(appA.context.loadHabits()), ['hY'], 'A воскресил привычку');
+  assert.deepEqual(ids(server.state.data.habits), ['hY']);
+  assert.equal(server.state.data.tombstones.hX, T0);
+});
+
 test('№45: второе устройство принимает удаление — привычка уходит и из его списка', async () => {
   // Снимок устройства A после публикации: hX нет, надгробие на месте
   const snapshotOfA = {

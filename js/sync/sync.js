@@ -25,6 +25,7 @@ import { refreshAuthToken, getAuthToken, hasSessionRefreshToken } from '../data/
 // из этого файла; здесь — транспорт, гейты новизны и состояние обменов.
 import { applyCloudData, planPlannerApply, plannerNodeUnsupported, writeStaged } from './apply-engine.js';
 import { applyMergedFromCloud } from './merge-engine.js';
+import { filterTombstonedHabits } from './sections.js';
 // Публичный API сохраняется: planPlannerApply импортирует data/backup.js,
 // applyCloudData достают тесты и песочницы.
 export { applyCloudData, planPlannerApply };
@@ -206,12 +207,9 @@ function adoptServerHabitsIfLocalEmpty(data) {
   if (!Array.isArray(data.habits) || !hasData(data.habits)) return;
   if (hasData(loadHabits())) return;
   const tombstones = loadTombstones();
-  const habits = data.habits.filter(function (h) {
-    // Мусорная метка (не число) не блокирует: блокирует только настоящая —
-    // как в mergeHabitsById
-    const ts = h && h.id != null ? tombstones[h.id] : undefined;
-    return !(typeof ts === 'number' && Number.isFinite(ts));
-  }).map(normalizeHabitArchive);
+  // Мусорная метка (не число) не блокирует: блокирует только настоящая —
+  // общий предикат с путём снимка (sections.js, filterTombstonedHabits)
+  const habits = filterTombstonedHabits(data.habits, tombstones).map(normalizeHabitArchive);
   if (!hasData(habits)) return;
   // safeSetItem, как во всём sync-слое: сырой setItem при исчерпанной квоте
   // бросал в catch syncFromCloud — сервер помечался недоступным (он ведь

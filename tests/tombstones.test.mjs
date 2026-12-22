@@ -360,7 +360,7 @@ test('syncToCloudNow: тело PUT содержит tombstones и sectionTs.tomb
     'метка раздела tombstones не проставлена');
 });
 
-test('syncFromCloud: снимок с tombstones применяется, вернувшиеся привычки снимают надгробия', async () => {
+test('syncFromCloud: снимок с tombstones применяется, но привычку с локальным надгробием не воскрешает', async () => {
   const snapshot = {
     updatedAt: CLOUD_TS + 6000,
     sectionTs: {
@@ -383,11 +383,13 @@ test('syncFromCloud: снимок с tombstones применяется, верн
   assert.equal(result.reachable, true);
   assert.deepEqual(
     JSON.parse(app.sandbox.localStorage.getItem('youplanner.habits')).map(function (h) { return h.id; }),
-    ['h1', 'h9'],
-    'снимок с меткой новее сверки не применён');
-  // h9 вернулась в списке — надгробие больше не нужно (пустой набор
-  // выражается отсутствием ключа)
-  assert.equal(app.sandbox.localStorage.getItem('youplanner.tombstones'), null);
+    ['h1'],
+    'снимок с меткой новее сверки не применён или воскресил h9 с надгробием');
+  // h9 не привезена (удаление выигрывает у снимка) — надгробие остаётся
+  assert.deepEqual(
+    JSON.parse(app.sandbox.localStorage.getItem('youplanner.tombstones')),
+    { h9: DELETE_TS },
+    'надгробие снято, хотя привычка не вернулась');
 });
 
 test('syncFromCloud: старый снимок без раздела tombstones применяется как раньше', async () => {

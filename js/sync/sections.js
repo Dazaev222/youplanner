@@ -21,9 +21,11 @@
 //                     правка (серверной копии она ещё не видела, снимок
 //                     затёр бы её молча);
 //   normalize       — (value) => stored: перестройка значения перед записью;
-//   snapshotMerge   — (localValue, cloudValue) => stored: слияние с локальным
-//                     уже в snapshot-пути (tombstones — серверные надгробия
-//                     не заменяют локальные, а сливаются по max(ts));
+//   snapshotMerge   — (localValue, cloudValue, local) => stored: слияние с
+//                     локальным уже в snapshot-пути (tombstones — серверные
+//                     надгробия не заменяют локальные, а сливаются по max(ts);
+//                     habits — входящий список без привычек с настоящим
+//                     локальным надгробием, local.tombstones);
 //   raceMerge       — стратегия слияния при гонке двух устройств
 //                     (диспетчер merge-engine: 'collection:*' — слияния
 //                     merge.js с tombstones-контекстом, 'envelope' — правило
@@ -78,9 +80,30 @@ function normalizeHabits(value) {
   return value.map(normalizeHabitArchive);
 }
 
+// Входящий список привычек без тех, у которых есть настоящее локальное
+// надгробие: удаление выигрывает у снимка/устройства, которое его не видело.
+// Мусорная метка (не число) не блокирует — тот же предикат, что в
+// mergeHabitsById. Единый фильтр для пути снимка (строка habits ниже) и
+// adoptServerHabitsIfLocalEmpty (js/sync/sync.js).
+export function filterTombstonedHabits(habits, tombstones) {
+  if (!Array.isArray(habits)) return [];
+  const graves = tombstones && typeof tombstones === 'object' ? tombstones : {};
+  return habits.filter(function (h) {
+    const ts = h && h.id != null ? graves[h.id] : undefined;
+    return !(typeof ts === 'number' && Number.isFinite(ts));
+  });
+}
+
+// Привычки в пути снимка: облачный список фильтруется по локальным
+// надгробиям (local.tombstones); остальные разделы снимок применяет как прежде.
+function mergeSnapshotHabits(localHabits, cloudHabits, local) {
+  return filterTombstonedHabits(cloudHabits, local && local.tombstones);
+}
+
 export const CLOUD_SECTIONS = [
   // Привычки: без конверта; пустой раздел сервера не затирает непустой
-  // локальный. Гонка — mergeHabitsById с tombstones-контекстом.
+  // локальный. Гонка — mergeHabitsById с tombstones-контекстом; путь снимка
+  // не привозит привычку с локальным надгробием (Б-1, часть 2).
   {
     name: 'habits',
     key: STORAGE_KEYS.habits,
@@ -89,7 +112,7 @@ export const CLOUD_SECTIONS = [
     emptyWins: 'ifLocalEmpty',
     skipWhenPending: false,
     normalize: normalizeHabits,
-    snapshotMerge: null,
+    snapshotMerge: mergeSnapshotHabits,
     raceMerge: 'collection:habits',
     onWrite: null,
     writeTs: false,
