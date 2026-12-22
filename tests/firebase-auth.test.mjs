@@ -1311,6 +1311,34 @@ test('№16: успешный обмен refresh-токена сбрасывае
   assert.equal(app.run('authPausedUntil'), 0, 'успешный обмен не снял паузу');
 });
 
+test('выход владельца после backoff: счётчик backoff сброшен, следующий 4xx снова 30 с', async () => {
+  const server = makeOwnerDataServer();
+  server.state.refreshBehavior = 'temp';
+  server.state.refreshStatus = 429;
+  const app = loadApp({ fetchImpl: server });
+  app.context.setFirebaseApiKey(KEY);
+  const NOW = 1800000000000;
+  app.run('globalThis.__now = ' + NOW + '; Date.now = function () { return globalThis.__now; };');
+  app.sandbox.localStorage.setItem(AUTH_REFRESH_KEY, 'r-live');
+
+  assert.equal(await app.context.getAuthToken(), null);
+  assert.equal(app.run('authBackoffMs'), 30000, 'подготовка: backoff временного 4xx не 30 с');
+
+  app.context.ownerSignOut();
+  assert.equal(app.run('authBackoffMs'), 0, 'ownerSignOut не сбросил backoff временных 4xx');
+  assert.equal(app.run('authPausedUntil'), 0, 'ownerSignOut не снял паузу');
+
+  // Новая сессия после выхода: первый же временный 4xx снова даёт базу 30 с,
+  // а не удвоенные 60 с от прошлой сессии.
+  app.sandbox.localStorage.setItem(AUTH_REFRESH_KEY, 'r-live');
+  app.run('globalThis.__now = ' + (NOW + 30000) + ';');
+  assert.equal(await app.context.getAuthToken(), null);
+  assert.equal(app.run('authBackoffMs'), 30000,
+    'backoff прошлой сессии унаследован следующей сессией (×2 вместо базы)');
+  assert.equal(app.sandbox.localStorage.getItem(AUTH_REFRESH_KEY), 'r-live',
+    'временный 429 стёр живой refresh-ключ');
+});
+
 test('№16: опоздавший временный 4xx после входа — null, пауза и backoff не сдвинуты', async () => {
   const fetchImpl = (url) => {
     const u = String(url);

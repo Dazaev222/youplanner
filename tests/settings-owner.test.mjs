@@ -256,3 +256,67 @@ test('нет записи владельца: анонимный вид, а не
   assert.equal(nodes['settings-owner-signin'].hidden, false);
   assert.equal(nodes['settings-owner-signout'].hidden, true);
 });
+
+// ── Сброс подавления тоста sync:denied при ручном входе/выходе ──────────────
+// Флаг authExpiredToastShown гасит общий тост «Синхронизация запрещена» после
+// «Сессия истекла» в том же раунде синка. Он не должен переживать осознанный
+// ручной выход (новая анонимная сессия) или успешный вход владельца.
+
+test('sync:auth-expired подавляет sync:denied; ручной выход сбрасывает подавление', async () => {
+  const app = loadApp({ fetchImpl: always(LOGIN_OK) });
+  app.context.setFirebaseApiKey(KEY);
+  const nodes = stubSettingsDom(app, OWNER_IDS);
+  app.sandbox.localStorage.setItem(AUTH_OWNER_KEY,
+    JSON.stringify({ email: 'owner@example.com', uid: 'UID-1234' }));
+  const toasts = [];
+  const errors = [];
+  app.sandbox.showToast = (text) => { toasts.push(String(text)); };
+  app.sandbox.showErrorToast = (text) => { errors.push(String(text)); };
+  app.context.bindEvents();
+
+  // Мёртвая сессия → getAuthToken → sync:auth-expired → тост и флаг подавления.
+  assert.equal(await app.context.getAuthToken(), null);
+  assert.equal(errors.length, 1, 'тост «Сессия истекла» не показан');
+  assert.equal(app.run('authExpiredToastShown'), true, 'флаг подавления не взведён');
+
+  app.run("bus.emit('sync:denied', { status: 403 });");
+  assert.equal(toasts.length, 0, 'sync:denied затёр тост «Сессия истекла»');
+
+  nodes['settings-owner-signout'].handlers.click();
+  assert.equal(app.run('authExpiredToastShown'), false,
+    'ручной выход не сбросил подавление тоста sync:denied');
+  app.run("bus.emit('sync:denied', { status: 403 });");
+  assert.equal(toasts.length, 1, 'после выхода sync:denied снова не показывает тост');
+  assert.match(toasts[0], /Синхронизация запрещена/,
+    'текст тоста sync:denied изменился');
+});
+
+test('sync:auth-expired подавляет sync:denied; успешный вход сбрасывает подавление', async () => {
+  const app = loadApp({ fetchImpl: always(LOGIN_OK) });
+  app.context.setFirebaseApiKey(KEY);
+  const nodes = stubSettingsDom(app, OWNER_IDS);
+  app.sandbox.localStorage.setItem(AUTH_OWNER_KEY,
+    JSON.stringify({ email: 'owner@example.com', uid: 'UID-1234' }));
+  const toasts = [];
+  const errors = [];
+  app.sandbox.showToast = (text) => { toasts.push(String(text)); };
+  app.sandbox.showErrorToast = (text) => { errors.push(String(text)); };
+  app.context.bindEvents();
+
+  assert.equal(await app.context.getAuthToken(), null);
+  assert.equal(errors.length, 1, 'тост «Сессия истекла» не показан');
+  app.run("bus.emit('sync:denied', { status: 401 });");
+  assert.equal(toasts.length, 0, 'sync:denied затёр тост «Сессия истекла»');
+
+  nodes['settings-owner-email'].value = 'owner@example.com';
+  nodes['settings-owner-password'].value = 'secret-pw';
+  nodes['settings-owner-signin'].handlers.click();
+  await new Promise(setImmediate);
+
+  assert.equal(app.run('authExpiredToastShown'), false,
+    'успешный вход не сбросил подавление тоста sync:denied');
+  app.run("bus.emit('sync:denied', { status: 401 });");
+  assert.equal(toasts.length, 1, 'после входа sync:denied снова не показывает тост');
+  assert.match(toasts[0], /Синхронизация запрещена/,
+    'текст тоста sync:denied изменился');
+});

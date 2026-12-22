@@ -65,7 +65,7 @@ const AUTH_PAUSE_MS = 5 * 60 * 1000;
 
 // Только эти 400-сообщения = доказанная смерть токена (forcedSignOut).
 const FATAL_TOKEN_ERRORS = ['INVALID_REFRESH_TOKEN', 'TOKEN_EXPIRED', 'USER_DISABLED', 'USER_NOT_FOUND'];
-// Backoff временных 4xx: 30 с, удвоение до потолка 5 мин, сброс успехом/входом.
+// Backoff временных 4xx: 30 с, удвоение до потолка 5 мин, сброс успехом/входом/выходом.
 const AUTH_BACKOFF_BASE_MS = 30000;
 const AUTH_BACKOFF_MAX_MS = 5 * 60 * 1000;
 
@@ -316,7 +316,8 @@ export async function ownerSignIn(email, password) {
 //   1) запись владельца (AUTH_OWNER_KEY) и refresh-токен (AUTH_REFRESH_KEY) —
 //      прямо, по именам;
 //   2) память модуля: кэш id-токена (authCache), состояние входа (ownerAccount),
-//      пауза и in-flight обмен — живой id-токен в localStorage никогда не жил;
+//      пауза, backoff временных 4xx и in-flight обмен — живой id-токен в
+//      localStorage никогда не жил;
 //   3) защитная зачистка пространства youplanner.fb.* — сессионные ключи,
 //      которых этот код не знает (остались от другой версии приложения или
 //      появятся в будущей), стираются тоже.
@@ -326,6 +327,7 @@ export function ownerSignOut() {
   ownerAccount = null;
   authCache = null;
   authPausedUntil = 0;
+  authBackoffMs = 0;
   refreshInFlight = null;
   authSession += 1;
   try {

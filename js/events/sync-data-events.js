@@ -13,7 +13,7 @@ import { deniedStatus, settleHabitsAfterSync, syncFromCloud, syncToCloud } from 
 import { onFormSubmit, setFormError, updateFormFields } from '../ui/habits-edit.js';
 import { changeWeek, goToday, onTableChange, onTableClick, renderMainView, renderTable } from '../ui/main-table.js';
 import { appState, isMobileView, ui } from '../ui/state.js';
-import { exportData, importData, renderOwnerSettings, showSyncStatus } from '../app.js';
+import { exportData, importData, renderOwnerSettings, resetAuthExpiredToast, showSyncStatus } from '../app.js';
 
 export function bindSyncDataEvents(ctx) {
   const { onBgDimChange, onBgDimInput, onBgFilePick, onBgReset } = ctx;
@@ -92,6 +92,7 @@ export function bindSyncDataEvents(ctx) {
       ownerSignIn(String(email && email.value || ''), String(password && password.value || ''))
         .then(function (account) {
           if (password) password.value = '';
+          resetAuthExpiredToast();
           renderOwnerSettings();
           showSyncStatus('Вход выполнен. UID: ' + account.uid);
         })
@@ -123,6 +124,7 @@ export function bindSyncDataEvents(ctx) {
   if (ownerSignOutBtn) {
     ownerSignOutBtn.addEventListener('click', function () {
       ownerSignOut();
+      resetAuthExpiredToast();
       renderOwnerSettings();
       showSyncStatus('Вы вышли: приложение работает локально, без токена');
     });
