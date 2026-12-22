@@ -145,6 +145,111 @@ test('№45: удалённая офлайн привычка не возвра�
     'надгробие исчезло из локального хранилища');
 });
 
+// ── Б-1: часы второго устройства не отменяют удаление ───────────────────────
+
+// Общий сервер для двух устройств: ETag/If-Match → 412 и смена снимка.
+function makeSharedServer(initial) {
+  const state = { data: JSON.parse(JSON.stringify(initial)), etag: 1 };
+  const puts = [];
+  function response(status, etag, value) {
+    return {
+      ok: status >= 200 && status < 300,
+      status: status,
+      headers: {
+        get: function (name) {
+          return String(name).toLowerCase() === 'etag' ? etag : null;
+        },
+      },
+      json: function () { return Promise.resolve(plain(value)); },
+      text: function () { return Promise.resolve(JSON.stringify(value)); },
+    };
+  }
+  const fetchImpl = function (url, opts) {
+    const request = opts || {};
+    const method = request.method || 'GET';
+    const target = String(url);
+    if (target.indexOf('-planner') !== -1) {
+      return Promise.resolve(response(200, 'planner-1', null));
+    }
+    if (target.indexOf('-backups') !== -1) {
+      return Promise.resolve(response(200, 'backups-1', method === 'PUT' ? null : []));
+    }
+    if (method === 'GET') return Promise.resolve(response(200, 'etag-' + state.etag, state.data));
+    const ifMatch = (request.headers || {})['If-Match'];
+    if (ifMatch && ifMatch !== 'etag-' + state.etag) {
+      return Promise.resolve(response(412, 'etag-' + state.etag, null));
+    }
+    const body = JSON.parse(request.body);
+    puts.push(body);
+    state.data = body;
+    state.etag += 1;
+    return Promise.resolve(response(200, 'etag-' + state.etag, null));
+  };
+  fetchImpl.state = state;
+  fetchImpl.puts = puts;
+  return fetchImpl;
+}
+
+test('Б-1: часы B впереди на 3 часа — удаление A не теряется, привычка не воскресает', async () => {
+  const T0 = 1800000000000;
+  const T_A = T0;
+  const T_B = T0 + 3 * 60 * 60 * 1000; // сдвиг больше часа (за пределами старого MARGIN)
+  const server = makeSharedServer({
+    habits: [habit({ id: 'hX', name: 'Удалённая на A' }), habit({ id: 'hY', name: 'Моя' })],
+    records: {},
+    tombstones: {},
+    updatedAt: T0,
+  });
+  const appA = loadApp({ fetchImpl: server });
+  const appB = loadApp({ fetchImpl: server });
+  appA.run(`Date.now = function () { return ${T_A}; };`);
+  appB.run(`Date.now = function () { return ${T_B}; };`);
+
+  // Оба устройства видят исходный снимок.
+  await appA.context.syncFromCloud();
+  await appB.context.syncFromCloud();
+  assert.deepEqual(ids(appA.context.loadHabits()), ['hX', 'hY']);
+  assert.deepEqual(ids(appB.context.loadHabits()), ['hX', 'hY']);
+
+  // B с часами вперёд публикует свою правку: его метка сверки = T_B > T_A.
+  assert.equal(appB.context.saveRecords({ '2026-12-22': { hY: true } }), true);
+  await appB.context.syncToCloud();
+  assert.equal(server.state.data.updatedAt, T_B, 'B не опубликовал метку своих часов');
+
+  // A (часы на 3 часа позади B) удаляет hX и публикует: надгробие остаётся
+  // на сервере, а updatedAt обязан подняться выше снимка B, иначе B со своей
+  // меткой сверки T_B не увидит удаление.
+  assert.equal(appA.context.removeHabit('hX'), true);
+  await appA.context.syncToCloud();
+  const afterDelete = server.state.data;
+  assert.deepEqual(ids(afterDelete.habits), ['hY']);
+  assert.equal(afterDelete.tombstones.hX, T_A);
+  assert.ok(afterDelete.updatedAt >= T_B + 1,
+    'удаление A не подняло updatedAt выше снимка B: B не увидит удаление');
+
+  // B, не зная об удалении, публикует ещё одну свою правку. Перед PUT снимок
+  // сервера новее его метки сверки: слияние обязано убрать hX и принять
+  // надгробие.
+  assert.equal(appB.context.saveRecords({ '2026-12-22': { hY: true, hZ: true } }), true);
+  await appB.context.syncToCloud();
+  const afterB = server.state.data;
+  assert.deepEqual(ids(afterB.habits), ['hY'], 'B вернул удалённую привычку на сервер');
+  assert.equal(afterB.tombstones.hX, T_A, 'B стёр надгробие удаления');
+  assert.deepEqual(ids(appB.context.loadHabits()), ['hY'], 'hX осталась в списке B');
+
+  // A сверяется: hX не воскресает, надгробие на месте.
+  await appA.context.syncFromCloud();
+  assert.deepEqual(ids(appA.context.loadHabits()), ['hY'], 'A воскресил удалённую привычку');
+  assert.equal(appA.context.loadTombstones().hX, T_A, 'A потерял надгробие');
+
+  // Повторный обмен B не возвращает hX (нет пинг-понга).
+  assert.equal(appB.context.saveRecords({ '2026-12-22': { hY: true, hZ: true, hW: true } }), true);
+  await appB.context.syncToCloud();
+  assert.deepEqual(ids(server.state.data.habits), ['hY'], 'повторный обмен B вернул hX');
+  assert.equal(server.state.data.tombstones.hX, T_A);
+  assert.deepEqual(ids(appB.context.loadHabits()), ['hY']);
+});
+
 test('№45: второе устройство принимает удаление — привычка уходит и из его списка', async () => {
   // Снимок устройства A после публикации: hX нет, надгробие на месте
   const snapshotOfA = {

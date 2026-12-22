@@ -130,19 +130,39 @@ test('10. отказ PUT сохраняет pending после перезагр�
   assert.equal(next.context.hasSyncPending('habits'), true);
 });
 
-test('11. finalTs: равенство, границы часа и далёкое будущее', async () => {
+test('11. finalTs: Lamport-бамп безусловный — равенство, час, год вперёд и назад', async () => {
+  // Б-1 (часть 1): updatedAt — версия, а не время. Раньше при отставании
+  // сервера больше часа (MARGIN) бамп cloudTs + 1 не применялся, и публикация
+  // устройства с отставшими часами могла уменьшить версию сервера. Теперь
+  // bump безусловный при cloudTs > 0: finalTs = max(localNow, cloudTs + 1).
   const now = 1800000000000;
-  for (const offset of [-1, 0, 1, 3600000, 3600001]) {
+  const YEAR = 365 * 24 * 60 * 60 * 1000;
+  for (const offset of [-1, 0, 1, 3600000, 3600001, YEAR, -YEAR]) {
     const server = mockCloud({ updatedAt: now + offset });
     const app = loadApp(server);
     app.run(`Date.now = function () { return ${now}; };`);
     app.context.saveHabits([habit()]);
     await app.context.syncToCloud();
     assert.equal(server.puts.length, 1);
-    const expected = offset <= 3600000 ? Math.max(now, now + offset + 1) : now;
+    const expected = Math.max(now, now + offset + 1);
     assert.equal(server.puts[0].updatedAt, expected, `offset=${offset}`);
     assert.equal(app.context.syncTs(), expected);
   }
+});
+
+test('11b. часы устройства отстали на год — updatedAt не уменьшается (≥ cloudTs + 1)', async () => {
+  const cloudTs = 1800000000000;
+  const YEAR = 365 * 24 * 60 * 60 * 1000;
+  const now = cloudTs - YEAR;
+  const server = mockCloud({ updatedAt: cloudTs });
+  const app = loadApp(server);
+  app.run(`Date.now = function () { return ${now}; };`);
+  app.context.saveHabits([habit()]);
+  await app.context.syncToCloud();
+  assert.equal(server.puts.length, 1);
+  assert.equal(server.puts[0].updatedAt, cloudTs + 1,
+    'публикация с отставшими часами уменьшила updatedAt сервера');
+  assert.equal(app.context.syncTs(), cloudTs + 1);
 });
 
 test('12. после 412 finalTs пересчитывается по новому снимку', async () => {

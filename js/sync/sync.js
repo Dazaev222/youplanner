@@ -610,12 +610,16 @@ export async function syncToCloudNow() {
     }
     let response = null;
     for (let attempt = 0; attempt < PLANNER_CAS_ATTEMPTS; attempt++) {
-      // Пересчёт после каждого перечитывания: часы соседа могут немного опережать наши.
+      // Пересчёт после каждого перечитывания. Lamport-бамп безусловный (Б-1,
+      // часть 1): updatedAt — версия, а не время. Раньше при отставании сервера
+      // больше часа (MARGIN) bump не применялся, и устройство с отставшими
+      // часами могло опубликовать метку меньше уже существующей на сервере —
+      // тогда устройство с часами вперёд не видело удаления. При cloudTs > 0
+      // новая версия всегда не меньше cloudTs + 1.
       const localNow = Date.now();
       const cloudTs = lastCloudSnapshot ? Number(lastCloudSnapshot.updatedAt) || 0 : 0;
-      const MARGIN = 60 * 60 * 1000;
       finalTs = Math.max(finalTs, localNow);
-      if (cloudTs > 0 && cloudTs <= localNow + MARGIN) {
+      if (cloudTs > 0) {
         finalTs = Math.max(finalTs, cloudTs + 1);
       }
       // X-Firebase-ETag у PUT: RTDB возвращает ETag в ответе только на
