@@ -5,7 +5,7 @@ import { compressBgImage, loadBgBlob, loadBgDim, resetBg, saveBgBlob, saveBgDim 
 import { applyBackup, buildBackup, parseBackup } from './data/backup.js';
 import { archiveHistories } from './data/archive.js';
 import { loadFast } from './data/fast.js';
-import { getOwnerAccount, ownerSignIn, ownerSignOut } from './data/firebase-auth.js';
+import { getOwnerAccount, ownerSessionDead, ownerSignIn, ownerSignOut } from './data/firebase-auth.js';
 import { loadHabits } from './data/habits.js';
 import { migrateDropTasks } from './data/migrations.js';
 import { QAZA_HABIT_ID, QAZA_LOG_KEY, QAZA_STORAGE_KEY, kazaDayFor, loadQaza } from './data/qaza.js';
@@ -93,14 +93,21 @@ export function renderOwnerSettings() {
   const signOut = document.getElementById('settings-owner-signout');
   if (!status || !email || !password || !signIn || !signOut) return;
   const account = getOwnerAccount();
-  // Под полями входа владельца нет смысла: пароль уже не нужен, а email
-  // показан в строке состояния. Скрытые поля ещё и не автозаполнятся чужим
-  // аккаунтом при следующем входе на этом устройстве.
-  email.hidden = Boolean(account);
-  password.hidden = Boolean(account);
-  signIn.hidden = Boolean(account);
+  // «Мёртвая» сессия: запись владельца есть, но токенов нет — поля входа
+  // показываем снова (в отличие от обычного входа, где пароль уже не нужен).
+  const dead = ownerSessionDead();
+  email.hidden = Boolean(account) && !dead;
+  password.hidden = Boolean(account) && !dead;
+  signIn.hidden = Boolean(account) && !dead;
   signOut.hidden = !account;
   if (account) {
+    if (dead) {
+      // Запись владельца остаётся (forcedSignOut её не стирал): email и UID
+      // видны, но вход нужно повторить. Причина — в первой строке.
+      status.textContent = 'Сессия истекла — войдите заново\nВладелец: ' + account.email +
+        '\nUID: ' + account.uid + ' — его вписывать в database.rules.json';
+      return;
+    }
     // UID отдельной строкой: его нужно выделять мышкой и переносить в
     // Console — в середине предложения это неудобно (перенос CSS-свойством
     // white-space: pre-line, см. styles/settings.css)

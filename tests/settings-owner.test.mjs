@@ -175,3 +175,84 @@ test('403 от сервера: Настройки называют причин�
   assert.equal(toasts.length, 1,
     'тост повторяется на каждом обмене и перекрывает интерфейс');
 });
+
+/* ---------- №17: мёртвая сессия владельца в Настройках ----------------------
+   Запись владельца есть, но ни свежего кэша id-токена, ни refresh-ключа:
+   сессия мертва, но запись не стерта (это не forcedSignOut). Настройки
+   показывают поля входа снова и строку «Сессия истекла», email и UID видны,
+   «Выйти» остаётся доступен. */
+
+const AUTH_OWNER_KEY = 'youplanner.fb.owner';
+
+test('мёртвая сессия владельца: поля входа, «Сессия истекла», email/UID и «Выйти» видны', async () => {
+  const app = loadApp({ fetchImpl: always(LOGIN_OK) });
+  app.context.setFirebaseApiKey(KEY);
+  const nodes = stubSettingsDom(app, OWNER_IDS);
+  app.sandbox.localStorage.setItem(AUTH_OWNER_KEY,
+    JSON.stringify({ email: 'owner@example.com', uid: 'UID-1234' }));
+  const toasts = [];
+  app.sandbox.showErrorToast = (text) => { toasts.push(String(text)); };
+  app.context.bindEvents();
+  app.context.renderOwnerSettings();
+
+  assert.equal(app.context.ownerSessionDead(), true, 'ownerSessionDead() не видит мёртвую сессию');
+  // getAuthToken → requestFreshToken → sync:auth-expired → подписчик app.js
+  // перерисовывает Настройки и показывает тост
+  assert.equal(await app.context.getAuthToken(), null);
+
+  assert.match(nodes['settings-owner-status'].textContent, /Сессия истекла/,
+    'строка Настроек не сообщает, что сессия истекла');
+  assert.match(nodes['settings-owner-status'].textContent, /owner@example\.com/,
+    'email владельца пропал из Настроек');
+  assert.match(nodes['settings-owner-status'].textContent, /UID-1234/,
+    'UID владельца пропал из Настроек');
+  assert.equal(nodes['settings-owner-email'].hidden, false,
+    'поле email скрыто при мёртвой сессии — войти заново негде');
+  assert.equal(nodes['settings-owner-password'].hidden, false,
+    'поле пароля скрыто при мёртвой сессии');
+  assert.equal(nodes['settings-owner-signin'].hidden, false,
+    'кнопка «Войти» скрыта при мёртвой сессии');
+  assert.equal(nodes['settings-owner-signout'].hidden, false,
+    'кнопка «Выйти» скрыта при мёртвой сессии');
+  assert.equal(toasts.length, 1, 'тост «Сессия истекла» не показан');
+  assert.equal(toasts[0], 'Сессия истекла, войдите заново');
+  assert.ok(app.sandbox.localStorage.getItem(AUTH_OWNER_KEY) !== null,
+    'запись владельца стёрта: email/UID потеряны');
+});
+
+test('свежий кэш владельца: обычный вид — поля скрыты, «Выйти» виден', async () => {
+  const app = loadApp({ fetchImpl: always(LOGIN_OK) });
+  app.context.setFirebaseApiKey(KEY);
+  const nodes = stubSettingsDom(app, OWNER_IDS);
+  app.context.bindEvents();
+  app.context.renderOwnerSettings();
+
+  nodes['settings-owner-email'].value = 'owner@example.com';
+  nodes['settings-owner-password'].value = 'secret-pw';
+  nodes['settings-owner-signin'].handlers.click();
+  await new Promise(setImmediate);
+
+  assert.equal(app.context.ownerSessionDead(), false, 'живая сессия принята за мёртвую');
+  assert.equal(nodes['settings-owner-email'].hidden, true, 'поле email видно при живой сессии');
+  assert.equal(nodes['settings-owner-password'].hidden, true, 'поле пароля видно при живой сессии');
+  assert.equal(nodes['settings-owner-signin'].hidden, true, 'кнопка «Войти» видна при живой сессии');
+  assert.equal(nodes['settings-owner-signout'].hidden, false, 'кнопка «Выйти» скрыта при живой сессии');
+  assert.match(nodes['settings-owner-status'].textContent, /^Владелец: owner@example\.com/);
+  assert.doesNotMatch(nodes['settings-owner-status'].textContent, /Сессия истекла/);
+});
+
+test('нет записи владельца: анонимный вид, а не «Сессия истекла»', () => {
+  const app = loadApp({ fetchImpl: always(LOGIN_OK) });
+  app.context.setFirebaseApiKey(KEY);
+  const nodes = stubSettingsDom(app, OWNER_IDS);
+  app.context.bindEvents();
+  app.context.renderOwnerSettings();
+
+  assert.equal(app.context.ownerSessionDead(), false);
+  assert.match(nodes['settings-owner-status'].textContent, /Анонимный режим/);
+  assert.doesNotMatch(nodes['settings-owner-status'].textContent, /Сессия истекла/);
+  assert.equal(nodes['settings-owner-email'].hidden, false);
+  assert.equal(nodes['settings-owner-password'].hidden, false);
+  assert.equal(nodes['settings-owner-signin'].hidden, false);
+  assert.equal(nodes['settings-owner-signout'].hidden, true);
+});

@@ -588,8 +588,11 @@ function makeOwnerDataServer() {
     calls: [],
     dataCalls: [],
     securetokenCalls: [],
-    // Поведение обмена refresh-токена: 'ok' | 'dead' (400) | 'network'
+    // Поведение обмена refresh-токена: 'ok' | 'dead' (400) | 'temp' (временный 4xx) | 'network'
     refreshBehavior: 'ok',
+    // Временный 4xx (№16): статус и сообщение сервера при refreshBehavior === 'temp'
+    refreshStatus: 429,
+    refreshMessage: 'TOO_MANY_ATTEMPTS_TRY_LATER',
     // Задержка обмена: параллельные 401 обязаны успеть сойтись в один вызов
     refreshDelayMs: 0,
     // Отвергать и новый токен (401 и после refresh) — проверка зацикливания
@@ -640,6 +643,13 @@ function makeOwnerDataServer() {
               ok: false, status: 400,
               json: function () {
                 return Promise.resolve({ error: { message: 'INVALID_REFRESH_TOKEN' } });
+              },
+            });
+          } else if (state.refreshBehavior === 'temp') {
+            resolve({
+              ok: false, status: state.refreshStatus,
+              json: function () {
+                return Promise.resolve({ error: { message: state.refreshMessage } });
               },
             });
           } else if (state.refreshBehavior === 'network') {
@@ -1146,6 +1156,341 @@ test('контроль: data-запрос с той же задержкой по
   assert.equal(result.reachable, false, 'data-запрос не оборван обычным таймаутом');
   assert.equal(server.state.answered, false,
     'data-запрос завершился ответом сервера, а не обычным таймаутом');
+});
+
+/* ---------- №16: любой 4xx ≠ принудительный выход ---------------------------
+   Фатально только 400 с явной смертью токена (INVALID_REFRESH_TOKEN,
+   TOKEN_EXPIRED, USER_DISABLED, USER_NOT_FOUND). Остальные 4xx (429/403/408/
+   неизвестный 400) — временные: сессию не стираем, ставим backoff 30 с → ×2
+   → потолок 5 мин, бросаем (обёртка считает это сбоем обмена — «дожим», без
+   sync:denied и без sync:auth-expired). */
+
+test('№16: 400 INVALID_REFRESH_TOKEN в обмене — разлогин, запись и ключ стёрты, событие один раз', async () => {
+  const server = makeOwnerDataServer();
+  server.state.refreshBehavior = 'dead';
+  const app = await loadExpiredCase(server);
+  const events = () => Array.from(app.run('globalThis.__expired'));
+  // Кэш очищен, чтобы обмен шёл напрямую; refresh-ключ и запись владельца на месте
+  await app.context.resetAuthForTests();
+
+  assert.equal(await app.context.forceRefreshAuthToken(), null);
+  assert.equal(app.sandbox.localStorage.getItem(AUTH_REFRESH_KEY), null,
+    'доказанно мёртвый refresh-ключ не стёрт');
+  assert.equal(app.sandbox.localStorage.getItem(AUTH_OWNER_KEY), null,
+    'запись владельца осталась после принудительного выхода');
+  assert.equal(app.context.getOwnerAccount(), null, 'состояние входа не сброшено');
+  assert.deepEqual(events(), ['INVALID_REFRESH_TOKEN'],
+    'sync:auth-expired не эмитился ровно один раз с причиной');
+
+  // Повторный обмен уже без ключа события не добавляет
+  assert.equal(await app.context.forceRefreshAuthToken(), null);
+  assert.deepEqual(events(), ['INVALID_REFRESH_TOKEN']);
+});
+
+test('№16: временный 4xx (429/403/408) в обмене — сессия цела, refreshAuthToken реджектится, события нет', async () => {
+  for (const status of [429, 403, 408]) {
+    const server = makeOwnerDataServer();
+    server.state.refreshBehavior = 'temp';
+    server.state.refreshStatus = status;
+    server.state.refreshMessage = 'TRANSIENT_' + status;
+    const app = await loadExpiredCase(server);
+    const events = () => Array.from(app.run('globalThis.__expired'));
+    await app.context.resetAuthForTests();
+
+    const err = await app.context.forceRefreshAuthToken().then(() => null, (e) => e);
+    assert.ok(err, status + ': временный 4xx не бросил ошибку');
+    assert.equal(err.message, 'TRANSIENT_' + status, status + ': причина отказа не передана');
+    assert.equal(app.sandbox.localStorage.getItem(AUTH_REFRESH_KEY), 'r-owner',
+      status + ': временный 4xx стёр живой refresh-ключ');
+    const stored = JSON.parse(app.sandbox.localStorage.getItem(AUTH_OWNER_KEY) || 'null');
+    assert.ok(stored && stored.uid === OWNER_UID,
+      status + ': временный 4xx снял запись владельца');
+    assert.deepEqual(events(), [],
+      status + ': временный 4xx эмитил sync:auth-expired');
+    assert.equal(app.run('authBackoffMs'), 30000,
+      status + ': backoff не поставлен на базу 30 с');
+    assert.ok(app.run('authPausedUntil') > Date.now(),
+      status + ': пауза не выставлена');
+  }
+});
+
+test('№16: временный 4xx в обёртке — без sync:denied, дожим взведён, сессия цела', async () => {
+  for (const status of [429, 403, 408]) {
+    const server = makeOwnerDataServer();
+    server.state.refreshBehavior = 'temp';
+    server.state.refreshStatus = status;
+    server.state.refreshMessage = 'TRANSIENT_' + status;
+    const app = await loadExpiredCase(server);
+    app.run("globalThis.__denied = 0; bus.on('sync:denied', function () { globalThis.__denied += 1; });");
+
+    // Кэш id-токена свежий (tok-owner), сервер данных отвечает на него 401
+    // протухшего токена, обмен — временным 4xx. Бросок обмена уходит в обёртку.
+    await app.context.syncToCloud();
+
+    assert.equal(app.run('globalThis.__denied'), 0,
+      status + ': временный 4xx дал sync:denied');
+    assert.equal(app.run('deniedStatus'), 0,
+      status + ': временный 4xx залип в deniedStatus');
+    assert.ok(app.run('casRetryTimer') !== null,
+      status + ': фоновый дожим не взведён после провала обмена');
+    assert.deepEqual(Array.from(app.run('globalThis.__expired')), [],
+      status + ': временный 4xx разлогинил владельца');
+    assert.equal(app.sandbox.localStorage.getItem(AUTH_REFRESH_KEY), 'r-owner',
+      status + ': временный 4xx стёр refresh-ключ');
+    assert.ok(JSON.parse(app.sandbox.localStorage.getItem(AUTH_OWNER_KEY) || 'null'),
+      status + ': временный 4xx снял запись владельца');
+
+    app.run('if (casRetryTimer) { clearTimeout(casRetryTimer); casRetryTimer = null; }');
+  }
+});
+
+test('№16: 429 в requestFreshToken — null, ключ цел, пауза 30 с; второй подряд 60 с; успех сбрасывает backoff', async () => {
+  const server = makeOwnerDataServer();
+  server.state.refreshBehavior = 'temp';
+  server.state.refreshStatus = 429;
+  server.state.refreshMessage = 'TOO_MANY_ATTEMPTS_TRY_LATER';
+  const app = loadApp({ fetchImpl: server });
+  app.context.setFirebaseApiKey(KEY);
+  const NOW = 1800000000000;
+  app.run('globalThis.__now = ' + NOW + '; Date.now = function () { return globalThis.__now; };');
+  app.run("globalThis.__expired = []; bus.on('sync:auth-expired', function (p) { globalThis.__expired.push(p && p.reason); });");
+  app.sandbox.localStorage.setItem(AUTH_REFRESH_KEY, 'r-live');
+
+  assert.equal(await app.context.getAuthToken(), null);
+  assert.equal(app.sandbox.localStorage.getItem(AUTH_REFRESH_KEY), 'r-live',
+    'временный 429 стёр живой refresh-ключ');
+  assert.equal(app.run('authBackoffMs'), 30000, 'backoff временного 4xx не 30 с');
+  assert.equal(app.run('authPausedUntil'), NOW + 30000,
+    'пауза не now + 30 с (перезатёрта фиксированными 5 минутами?)');
+  assert.equal(server.state.securetokenCalls.length, 1);
+  assert.equal(server.state.calls.filter(function (c) {
+    return c.url.indexOf('accounts:signUp') !== -1;
+  }).length, 0, 'временный 429 завёл анонимный signUp');
+  assert.deepEqual(Array.from(app.run('globalThis.__expired')), [],
+    'временный 429 в requestFreshToken эмитил sync:auth-expired');
+
+  // Внутри паузы сеть не дёргается
+  app.run('globalThis.__now = ' + (NOW + 29999) + ';');
+  assert.equal(await app.context.getAuthToken(), null);
+  assert.equal(server.state.securetokenCalls.length, 1, 'пауза не удержала сеть');
+
+  // Второй временный 4xx подряд — пауза удваивается до 60 с
+  app.run('globalThis.__now = ' + (NOW + 30000) + ';');
+  assert.equal(await app.context.getAuthToken(), null);
+  assert.equal(server.state.securetokenCalls.length, 2, 'после паузы обмен не повторился');
+  assert.equal(app.run('authBackoffMs'), 60000, 'второй временный 4xx не удвоил backoff');
+  assert.equal(app.run('authPausedUntil'), NOW + 30000 + 60000,
+    'пауза не now + 60 с');
+  assert.equal(app.sandbox.localStorage.getItem(AUTH_REFRESH_KEY), 'r-live');
+
+  // Успешный обмен сбрасывает backoff в 0
+  server.state.refreshBehavior = 'ok';
+  app.run('globalThis.__now = ' + (NOW + 30000 + 60000) + ';');
+  assert.equal(await app.context.getAuthToken(), 'tok-new',
+    'после backoff успешный обмен не дал токен');
+  assert.equal(app.run('authBackoffMs'), 0, 'успешный обмен не сбросил backoff');
+  assert.ok(app.run('authPausedUntil') <= NOW + 90000,
+    'пауза после успеха осталась в будущем');
+  assert.equal(app.sandbox.localStorage.getItem(AUTH_REFRESH_KEY), 'r-new',
+    'свежий refresh-токен не сохранён');
+});
+
+test('№16: успешный обмен refresh-токена сбрасывает backoff временных 4xx', async () => {
+  const server = makeOwnerDataServer();
+  server.state.refreshBehavior = 'temp';
+  server.state.refreshStatus = 429;
+  const app = await loadExpiredCase(server);
+  await app.context.resetAuthForTests();
+
+  await app.context.forceRefreshAuthToken().then(() => null, (e) => e);
+  assert.equal(app.run('authBackoffMs'), 30000);
+
+  server.state.refreshBehavior = 'ok';
+  assert.equal(await app.context.forceRefreshAuthToken(), 'tok-new');
+  assert.equal(app.run('authBackoffMs'), 0, 'успешный обмен не сбросил backoff');
+  assert.equal(app.run('authPausedUntil'), 0, 'успешный обмен не снял паузу');
+});
+
+test('№16: опоздавший временный 4xx после входа — null, пауза и backoff не сдвинуты', async () => {
+  const fetchImpl = (url) => {
+    const u = String(url);
+    if (u.indexOf('securetoken.googleapis.com') !== -1) {
+      return new Promise((resolve) => {
+        setTimeout(() => resolve({
+          ok: false, status: 429,
+          json: () => Promise.resolve({ error: { message: 'TOO_MANY_ATTEMPTS_TRY_LATER' } }),
+        }), 50);
+      });
+    }
+    if (u.indexOf('signInWithPassword') !== -1) {
+      return Promise.resolve(okJson({
+        kind: 'identitytoolkit#VerifyPasswordResponse',
+        idToken: 'owner-tok', refreshToken: 'owner-r', expiresIn: '3600',
+        localId: OWNER_UID, email: 'owner@example.com',
+      }));
+    }
+    return Promise.resolve(okJson({}));
+  };
+
+  const app = loadApp({ fetchImpl });
+  const { context, sandbox } = app;
+  context.setFirebaseApiKey(KEY);
+  app.run("globalThis.__expired = []; bus.on('sync:auth-expired', function (p) { globalThis.__expired.push(p && p.reason); });");
+  sandbox.localStorage.setItem(AUTH_REFRESH_KEY, 'anon-r');
+
+  const stale = context.forceRefreshAuthToken();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  await context.ownerSignIn('owner@example.com', 'pw');
+  const late = await stale;
+
+  assert.equal(late, null, 'опоздавший временный 4xx не вернул null');
+  assert.equal(sandbox.localStorage.getItem(AUTH_REFRESH_KEY), 'owner-r',
+    'опоздавший временный 4xx тронул refresh-ключ новой сессии');
+  assert.ok(JSON.parse(sandbox.localStorage.getItem(AUTH_OWNER_KEY) || 'null'),
+    'опоздавший временный 4xx снял запись владельца');
+  assert.equal(app.run('authPausedUntil'), 0,
+    'опоздавший временный 4xx сдвинул паузу новой сессии');
+  assert.equal(app.run('authBackoffMs'), 0,
+    'опоздавший временный 4xx взвёл backoff новой сессии');
+  assert.deepEqual(Array.from(app.run('globalThis.__expired')), [],
+    'опоздавший временный 4xx эмитил sync:auth-expired');
+  assert.equal(await context.getAuthToken(), 'owner-tok',
+    'кэш id-токена новой сессии не работает после опоздавшего 4xx');
+});
+
+/* ---------- №17: мёртвая сессия не глотается молча -------------------------
+   Запись владельца есть, но ни свежего кэша id-токена, ни refresh-ключа:
+   getAuthToken по-прежнему отдаёт null, но один раз за загрузку эмитит
+   sync:auth-expired БЕЗ стирания записи владельца — Настройки показывают
+   поля входа и строку «Сессия истекла», email/UID остаются видны. */
+
+test('№17: мёртвая сессия владельца — getAuthToken отдаёт null и один sync:auth-expired за загрузку', async () => {
+  const fetchImpl = makeAuthFetch();
+  const app = loadApp({ fetchImpl });
+  const { context, sandbox } = app;
+  context.setFirebaseApiKey(KEY);
+  const NOW = 1800000000000;
+  app.run('globalThis.__now = ' + NOW + '; Date.now = function () { return globalThis.__now; };');
+  sandbox.localStorage.setItem(AUTH_OWNER_KEY,
+    JSON.stringify({ email: 'owner@example.com', uid: OWNER_UID }));
+  app.run("globalThis.__expired = []; bus.on('sync:auth-expired', function (p) { globalThis.__expired.push(p && p.reason); });");
+
+  assert.equal(context.ownerSessionDead(), true, 'ownerSessionDead() не видит мёртвую сессию');
+  assert.equal(await context.getAuthToken(), null, 'мёртвая сессия выдала токен');
+  assert.equal(app.run('globalThis.__expired').length, 1,
+    'sync:auth-expired о мёртвой сессии не эмитился один раз');
+  assert.ok(sandbox.localStorage.getItem(AUTH_OWNER_KEY) !== null,
+    'запись владельца стёрта: Настройки потеряют email/UID');
+  assert.equal(sandbox.localStorage.getItem(AUTH_REFRESH_KEY), null);
+  assert.equal(fetchImpl.calls.length, 0, 'мёртвая сессия пошла в сеть');
+
+  // После паузы getAuthToken снова пытается добыть токен — событие всё равно одно
+  app.run('globalThis.__now = ' + (NOW + 5 * 60 * 1000 + 1) + ';');
+  assert.equal(await context.getAuthToken(), null);
+  assert.equal(app.run('globalThis.__expired').length, 1,
+    'повторный вызов мёртвой сессии эмитил второе событие');
+  assert.equal(fetchImpl.calls.length, 0, 'мёртвая сессия снова вышла в сеть');
+});
+
+test('№17: ownerSignIn сбрасывает флаг — следующая смерть сессии снова эмитит событие', async () => {
+  const fetchImpl = makeAuthFetch();
+  const app = loadApp({ fetchImpl });
+  const { context, sandbox } = app;
+  context.setFirebaseApiKey(KEY);
+  const NOW = 1800000000000;
+  app.run('globalThis.__now = ' + NOW + '; Date.now = function () { return globalThis.__now; };');
+  sandbox.localStorage.setItem(AUTH_OWNER_KEY,
+    JSON.stringify({ email: 'owner@example.com', uid: OWNER_UID }));
+  app.run("globalThis.__expired = 0; bus.on('sync:auth-expired', function () { globalThis.__expired += 1; });");
+
+  await context.getAuthToken(); // смерть №1
+  assert.equal(app.run('globalThis.__expired'), 1);
+
+  await context.ownerSignIn('owner@example.com', 'secret-pw');
+  assert.equal(app.run('authExpiredEmitted'), false, 'ownerSignIn не сбросил authExpiredEmitted');
+  assert.equal(await context.getAuthToken(), 'tok-owner');
+  assert.equal(app.run('globalThis.__expired'), 1, 'живая сессия после входа эмитила событие');
+
+  // Губим сессию без resetAuthForTests (он сбрасывает и тестируемый флаг):
+  // refresh-ключ убираем, кэш переживаем по часам песочницы.
+  sandbox.localStorage.removeItem(AUTH_REFRESH_KEY);
+  app.run('globalThis.__now = ' + (NOW + 3600 * 1000) + ';');
+  assert.equal(context.ownerSessionDead(), true);
+  assert.equal(await context.getAuthToken(), null);
+  assert.equal(app.run('globalThis.__expired'), 2,
+    'после нового входа смерть сессии не эмитила событие');
+  assert.ok(sandbox.localStorage.getItem(AUTH_OWNER_KEY) !== null,
+    'событие о мёртвой сессии стёрло запись владельца');
+});
+
+test('№17: ownerSessionDead — свежий кэш и отсутствие записи дают false', async () => {
+  const fetchImpl = makeAuthFetch();
+  const app = loadApp({ fetchImpl });
+  app.context.setFirebaseApiKey(KEY);
+
+  // Нет записи владельца — анонимный режим, не мёртвая сессия
+  assert.equal(app.context.ownerSessionDead(), false);
+
+  await app.context.ownerSignIn('owner@example.com', 'secret-pw');
+  assert.equal(app.context.ownerSessionDead(), false, 'ownerSessionDead() при свежем кэше');
+
+  // Ключ убран, но id-токен ещё свежий — сессия не мёртвая
+  app.sandbox.localStorage.removeItem(AUTH_REFRESH_KEY);
+  assert.equal(app.context.ownerSessionDead(), false, 'ownerSessionDead() при свежем кэше без ключа');
+
+  // Кэш протух, refresh-ключа нет — мёртвая
+  const expiresAt = app.run('authCache.expiresAt');
+  app.run('Date.now = function () { return ' + expiresAt + '; };');
+  assert.equal(app.context.ownerSessionDead(), true, 'ownerSessionDead() при протухшем кэше без ключа');
+});
+
+test('№17: параллельные фатальные 4xx (requestFreshToken и обмен) — событие и выход один раз', async () => {
+  const resolvers = [];
+  const fetchImpl = (url) => {
+    const u = String(url);
+    if (u.indexOf('securetoken.googleapis.com') !== -1) {
+      return new Promise((resolve) => { resolvers.push(resolve); });
+    }
+    if (u.indexOf('signInWithPassword') !== -1) {
+      return Promise.resolve(okJson({
+        kind: 'identitytoolkit#VerifyPasswordResponse',
+        idToken: 'owner-tok', refreshToken: 'r-owner', expiresIn: '3600',
+        localId: OWNER_UID, email: 'owner@example.com',
+      }));
+    }
+    return Promise.resolve(okJson({}));
+  };
+  const app = loadApp({ fetchImpl });
+  const { context, sandbox } = app;
+  context.setFirebaseApiKey(KEY);
+  await context.ownerSignIn('owner@example.com', 'secret-pw');
+  await context.resetAuthForTests();
+  app.run("globalThis.__expired = []; bus.on('sync:auth-expired', function (p) { globalThis.__expired.push(p && p.reason); });");
+  const deniedBody = {
+    ok: false, status: 400,
+    json: () => Promise.resolve({ error: { message: 'INVALID_REFRESH_TOKEN' } }),
+  };
+
+  const fresh = context.getAuthToken();
+  const exchange = context.forceRefreshAuthToken();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(resolvers.length, 2, 'оба пути обмена не дошли до сети');
+
+  // Сначала отвечает requestFreshToken: эмитит «Сессия истекла» (запись цела)
+  resolvers[0](deniedBody);
+  assert.equal(await fresh, null);
+  // Затем отвечает exchangeRefreshToken: forcedSignOut добивает сессию, но
+  // второго события в той же загрузке быть не должно
+  resolvers[1](deniedBody);
+  assert.equal(await exchange, null);
+
+  assert.deepEqual(Array.from(app.run('globalThis.__expired')), ['INVALID_REFRESH_TOKEN'],
+    'параллельные фатальные 4xx эмитили sync:auth-expired дважды');
+  assert.equal(sandbox.localStorage.getItem(AUTH_OWNER_KEY), null,
+    'фатальный forcedSignOut не стёр запись владельца');
+  assert.equal(sandbox.localStorage.getItem(AUTH_REFRESH_KEY), null,
+    'фатальный forcedSignOut не стёр refresh-ключ');
+  assert.equal(context.getOwnerAccount(), null, 'состояние входа не сброшено');
 });
 
 // Вход по email/паролю падает с «Ключ Firebase-проекта не задан», если

@@ -63,6 +63,12 @@ export const AUTH_OWNER_KEY = 'youplanner.fb.owner';
 // null сразу, не выходя в сеть.
 const AUTH_PAUSE_MS = 5 * 60 * 1000;
 
+// Только эти 400-сообщения = доказанная смерть токена (forcedSignOut).
+const FATAL_TOKEN_ERRORS = ['INVALID_REFRESH_TOKEN', 'TOKEN_EXPIRED', 'USER_DISABLED', 'USER_NOT_FOUND'];
+// Backoff временных 4xx: 30 с, удвоение до потолка 5 мин, сброс успехом/входом.
+const AUTH_BACKOFF_BASE_MS = 30000;
+const AUTH_BACKOFF_MAX_MS = 5 * 60 * 1000;
+
 // Свой таймаут auth-запросов — увеличенный, он обязан быть ДЛИННЕЕ синкового
 // SYNC_TIMEOUT_MS (20 с, js/sync/sync.js). Выбирается по URL автоматически:
 // authPost ниже ходит только на авторизационные домены (securetoken и
@@ -82,6 +88,10 @@ const AUTH_TIMEOUT_MS = 30000;
 // в localStorage переживает её без повторного signUp'а.
 let authCache = null;
 let authPausedUntil = 0;
+let authBackoffMs = 0;
+// true, пока действует backoff временного 4xx: getAuthToken не перезатирает
+// паузу фиксированными 5 минутами (сохраняет расчётный backoff).
+let transientAuthFailure = false;
 // Копия записи владельца. Нужна на случай недоступного хранилища (приватный
 // режим Safari, квота): сессия, введённая в этой вкладке, не должна
 // соскальзывать в анонимный режим — он запрещён ровно тем фактом входа.
@@ -100,6 +110,9 @@ let refreshInFlight = null;
 // до сети и после записи владельческих токенов. Без этого опоздавший ответ
 // анонимного обмена затирал бы только что записанную владельческую сессию.
 let authSession = 0;
+// «Сессия истекла» уже показана в этой загрузке: событие уходит один раз,
+// иначе пять запросов подряд сыпали бы пять тостов. Сбрасывается входом и тестами.
+let authExpiredEmitted = false;
 
 // Точка конфигурации и тестов: владелец правит константу выше в файле,
 // песочница и тесты подставляют ключ этой функцией, исходник не трогая.
@@ -112,6 +125,9 @@ export function setFirebaseApiKey(key) {
 export function resetAuthForTests() {
   authCache = null;
   authPausedUntil = 0;
+  authBackoffMs = 0;
+  transientAuthFailure = false;
+  authExpiredEmitted = false;
   ownerAccount = null;
   refreshInFlight = null;
 }
@@ -270,8 +286,11 @@ export async function ownerSignIn(email, password) {
     token: parsed.idToken,
     expiresAt: Date.now() + (parsed.expiresIn - 300) * 1000,
   };
-  // Пауза после прошлой неудачи не должна глушить только что купленный токен
+  // Пауза после прошлой неудачи не должна глушить только что купленный токен;
+  // backoff временных 4xx и флаг «сессия истекла» — тоже с нуля: сессия живая
   authPausedUntil = 0;
+  authBackoffMs = 0;
+  authExpiredEmitted = false;
   // Второй инкремент — гонка «refresh во время входа». Первый инкремент
   // инвалидирует обмены, НАЧАТЫЕ до входа; но обмен, УСПЕВШИЙ стартовать в
   // network-фазе этого входа, берёт sessionAtStart уже НОВОГО поколения —
@@ -337,6 +356,10 @@ export function ownerSignOut() {
 // рассказывает интерфейсу, что случилось (подписчик решает сам, что показать).
 function forcedSignOut(reason) {
   ownerSignOut();
+  // Параллельный фатальный 4xx в requestFreshToken мог уже эмитить «Сессия
+  // истекла» в этой загрузке — второй тост не нужен, но выход остаётся.
+  if (authExpiredEmitted) return;
+  authExpiredEmitted = true;
   bus.emit('sync:auth-expired', { reason: reason });
 }
 
@@ -390,6 +413,13 @@ async function exchangeRefreshToken() {
       // обмен висит с мёртвым токеном, человек входит — и не должен быть
       // выкинут опоздавшим отказом этого обмена.
       if (authSession !== sessionAtStart) return null;
+      if (!isFatalTokenError(response.status, reason)) {
+        // Временный 4xx (429/403/408/неизвестный 400): смерть токена не
+        // доказана — сессию храним. Бросок уходит в обёртку (дожим, без
+        // sync:denied), пауза запрещает долбить сервер подряд.
+        scheduleAuthBackoff();
+        throw new Error(reason);
+      }
       forcedSignOut(reason);
     }
     return null;
@@ -416,6 +446,7 @@ async function exchangeRefreshToken() {
     expiresAt: Date.now() + (parsed.expiresIn - 300) * 1000,
   };
   authPausedUntil = 0;
+  authBackoffMs = 0;
   return parsed.idToken;
 }
 
@@ -454,6 +485,40 @@ export function hasSessionRefreshToken() {
   }
 }
 
+// Явная ли смерть токена (сервер перечисляет её при отзыве/истечении/блоке).
+function isFatalTokenError(status, message) {
+  return status === 400 && FATAL_TOKEN_ERRORS.indexOf(message) !== -1;
+}
+
+// Временный 4xx: наращиваем паузу и бросаем. Бросок доходит до обёртки данных
+// (exchangeRefreshToken) или до getAuthToken (requestFreshToken) — оба трактуют
+// его как неудачу без стирания сессии и без sync:denied.
+function scheduleAuthBackoff() {
+  authBackoffMs = authBackoffMs === 0
+    ? AUTH_BACKOFF_BASE_MS
+    : Math.min(authBackoffMs * 2, AUTH_BACKOFF_MAX_MS);
+  authPausedUntil = Date.now() + authBackoffMs;
+  transientAuthFailure = true;
+}
+
+// Сессия владельца «мертва»: запись есть, но нет ни свежего кэша id-токена,
+// ни refresh-ключа. Отличается от анонимного режима (записи нет): Настройки
+// показывают поля входа с сохранённым email, а не «войдите» с нуля.
+export function ownerSessionDead() {
+  if (!readOwnerRecord()) return false;
+  if (authCache && Date.now() < authCache.expiresAt) return false;
+  return !hasSessionRefreshToken();
+}
+
+// «Сессия истекла» для интерфейса БЕЗ стирания записи владельца: человек
+// видит причину и поля входа, email/UID остаются на месте (forcedSignOut,
+// напротив, делает настоящий выход). Один раз за загрузку страницы.
+function emitOwnerSessionExpired(reason) {
+  if (authExpiredEmitted) return;
+  authExpiredEmitted = true;
+  bus.emit('sync:auth-expired', { reason: reason });
+}
+
 // Знакомому устройству — обмен refresh-токена, новому — signUp. Отдельная
 // функция: повтор после отказа обмена зовёт её же, URL не дублируется.
 function signUpPost() {  return authPost(
@@ -469,6 +534,9 @@ async function requestFreshToken() {
   // Поколение сессии на момент старта: разлогин во время обмена запрещает
   // запись refresh-токена ниже (сам id-токен отбросит getAuthToken).
   const sessionAtStart = authSession;
+  // Новый заход сбрасывает метку временного 4xx: она живёт ровно до конца
+  // попытки (её ставит scheduleAuthBackoff), иначе висла бы до следующей.
+  transientAuthFailure = false;
   const owner = readOwnerRecord();
   let refreshToken = null;
   try {
@@ -497,6 +565,21 @@ async function requestFreshToken() {
       if (response.status < 400 || response.status >= 500) {
         throw new Error('auth-сервер ответил ' + response.status);
       }
+      // Причина отказа — для «явная смерть» против «временный 4xx». Тело читаем
+      // здесь один раз; дальше по ветке оно больше не нужно.
+      let reason = 'auth-сервер ответил ' + response.status;
+      try {
+        const data = await response.json();
+        if (data && data.error && data.error.message) reason = data.error.message;
+      } catch (e) {
+        // тело отказа не обязано быть JSON'ом
+      }
+      if (!isFatalTokenError(response.status, reason)) {
+        // Временный 4xx: живой refresh не стираем, signUp не заводим — пауза +
+        // бросок, getAuthToken отдаст null и отложит повтор.
+        scheduleAuthBackoff();
+        throw new Error(reason);
+      }
       // Опоздавший 4xx от обмена прошлой сессии (или ключ уже заменён):
       // текущий refresh не стирать и анонимный signUp не заводить. Иначе
       // старый мёртвый анонимный refresh, отказавший уже после входа,
@@ -522,12 +605,14 @@ async function requestFreshToken() {
       // правила по auth.uid отвергли бы, и синхронизация пропала бы с видом
       // «работает, но пусто». Человек узнаёт о потере сессии из Настроек.
       if (owner) {
+        emitOwnerSessionExpired(reason);
         throw new Error('Сессия владельца потеряна — нужно войти заново');
       }
       response = await signUpPost();
     }
   } else {
     if (owner) {
+      emitOwnerSessionExpired('Нет сессии владельца');
       throw new Error('Нет сессии владельца — нужно войти в Настройках');
     }
     response = await signUpPost();
@@ -541,6 +626,7 @@ async function requestFreshToken() {
   // не пишется. Сам id-токен вернётся, но его отбросит getAuthToken.
   if (authSession !== sessionAtStart) return parsed;
   saveRefreshToken(parsed.refreshToken);
+  authBackoffMs = 0;
   return parsed;
 }
 
@@ -580,7 +666,9 @@ export async function getAuthToken() {
     // Пауза — только для той сессии, в которой обмен ходил: неудача старого
     // обмена (в том числе 4xx после успешного входа) не должна глушить сеть
     // на 5 минут уже новой владельческой сессии.
-    if (authSession === sessionAtStart) {
+    // Временный 4xx уже поставил свой backoff (scheduleAuthBackoff) — не
+    // перезатираем его фиксированными 5 минутами.
+    if (authSession === sessionAtStart && !transientAuthFailure) {
       authPausedUntil = Date.now() + AUTH_PAUSE_MS;
     }
     return null;
