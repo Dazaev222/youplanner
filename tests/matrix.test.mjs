@@ -119,6 +119,39 @@ test('перенос всегда долетает до целевого ква�
   }
 });
 
+// №18 (аудит CODE_AUDIT_2026-12-16, строка 234): applyQuadrantMove не должен
+// перезаписывать unsupported-расписание. Protected-задача из неизвестной версии
+// хранится дословно (normalizeSchedule → jsonClone + unsupported:true); её данные
+// принадлежат будущей версии и перенос квадранта не имеет права их стирать или
+// менять — это те же «Б3.3»-инварианты, что для правки ДРУГОЙ задачи (:570 в
+// matrix-schedule.test.mjs), но при drag-and-drop между квадрантами.
+test('№18: перенос unsupported-задачи не трогает защищённые данные и due', (t) => {
+  const { context: ctx } = loadApp();
+  const exotic = {
+    version: 2,
+    futureField: { nested: [1, 2, 'три'], flag: true },
+    alsoUnknown: 'значение',
+  };
+  // Protected-задача живёт под ключом хранилища; saveTasks/loadTasks — реальные.
+  const source = task(ctx, { id: 'unknown-v2', title: 'Из будущего', due: '2026-11-08', schedule: exotic });
+  assert.equal(ctx.saveTasks([source]), true);
+  const loaded = ctx.loadTasks().find(t => t.id === 'unknown-v2');
+  assert.ok(loaded, 'запись с неизвестной версией сохранена');
+  assert.equal(loaded.scheduleUnsupported, true, 'признак несовместимости есть');
+
+  // Перенос q1 → q2: приоритет меняется на max(2, priority), но protected-schedule
+  // и frozen-due ('2026-11-08') остаются нетронутыми. Без fix sanitizeTask в конце
+  // applyQuadrantMove вернёт due из legacyDue, который был shape-derived ('2026-11-03'),
+  // вместо исходного '2026-11-08' — молчаливое затирание данных из будущего.
+  const moved = ctx.applyQuadrantMove(loaded, 'q2', TODAY);
+  assert.ok(moved, 'move возвращает задачу даже при unsupported');
+  assert.deepEqual(plain(moved.schedule), plain(exotic),
+    'protected-расписание сохраняется дословно после переноса');
+  assert.equal(moved.scheduleUnsupported, true, 'признак остаётся');
+  assert.equal(moved.due, '2026-11-08',
+    'legacy due у protected-задачи НЕ пересчитывается от shape (тот же контракт что Б3.3 :570)');
+});
+
 test('санитайзер: мусор полей, переносы и запятые в заголовке', (t) => {
   const { context: ctx } = loadApp();
   assert.equal(ctx.sanitizeTask(null), null);

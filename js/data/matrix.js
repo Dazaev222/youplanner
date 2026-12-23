@@ -684,6 +684,8 @@ export function applyQuadrantMove(task, quadrant, today) {
   if (!shape) return null;
   const base = task && typeof task === 'object' ? task : {};
   const now = isDateLike(today) ? today : new Date();
+  // №18: для protected-задачи due заморожен на исходном значении
+  const originalDue = base.due || null;
   let next = Object.assign({}, base, shape, {
     archived: base.archived === true,
     updatedAt: new Date().toISOString(),
@@ -705,6 +707,14 @@ export function applyQuadrantMove(task, quadrant, today) {
     }
     // due выводится из расписания — иначе sanitizeTask «вернул» бы старый срок
     next.due = scheduleToDue(next.schedule);
+  } else if (plainObject(base.schedule) && base.schedule.version !== undefined && base.schedule.version !== SCHEDULE_VERSION) {
+    // №18: protected-schedule из неизвестной версии НЕ перезаписывается при переносе.
+    // Данные принадлежат будущей версии; normalizeSchedule сохраняет их дословно
+    // (:628 в matrix-schedule.js), и перенос квадранта не имеет права их менять или стирать.
+    next.schedule = Object.assign({}, base.schedule);
+    next.scheduleUnsupported = true;
+    // №18: due остаётся frozen на исходном значении (контракт Б3.3 :570 в matrix-schedule.test.mjs)
+    next.due = originalDue;
   } else if (plainObject(base.schedule) || base.schedule === undefined || base.schedule === null) {
     // Legacy-путь: даты следуют за сроком, расписание не хранит вторую истину.
     // Настроенные напоминания при этом НЕ стираются: относительные следуют
