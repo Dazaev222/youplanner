@@ -72,6 +72,14 @@ export function createFirebaseRestTransport({
         controller.abort();
       }, timeoutMs)
       : null;
+    // №32 (аудит 2026-12-16): заголовок ответа приходит раньше тела — fetch
+    // резолвится до чтения тела. Прежний finally снимал таймер на этом шаге,
+    // и оборвавшийся поток держал операцию вечно. Таймер живёт до конца
+    // обработки ответа; снятие делегировано операциям (releaseTimer в
+    // finally get/create). Здесь в finally НЕ чистим — иначе обнулим счётчик.
+    function releaseTimer() {
+      if (timer) clearTimeout(timer);
+    }
     try {
       const url = await requestUrl(path);
       const response = await fetchImpl(url, {
@@ -80,22 +88,35 @@ export function createFirebaseRestTransport({
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         ...(controller ? { signal: controller.signal } : {}),
       });
-      return { response, timedOut };
+      return { response, timedOut: () => timedOut, releaseTimer };
     } catch (error) {
+      releaseTimer();
       if (timedOut || (error && (error.name === 'TimeoutError' || error.name === 'AbortError'))) {
         return transportFailure('TIMEOUT', 'Сервер не ответил вовремя');
       }
       return transportFailure('OFFLINE', 'Нет связи с сервером');
-    } finally {
-      if (timer) clearTimeout(timer);
     }
   }
 
-  async function readBody(response) {
+  // Тело ответа под контролем того же таймера: abort() обрывает чтение, если
+  // дедлайн прошёл во время readBody. Фолбэк на .json() — для тестовых
+  // ответов без text(). При битом теле бросаем наружу, чтобы get/create
+  // отрапортовали INVALID_RESPONSE вместо молчаливого null.
+  async function readOperationText(result) {
+    const { response } = result;
+    if (typeof response.text === 'function') return await response.text();
+    if (typeof response.json === 'function') {
+      return JSON.stringify(await response.json());
+    }
+    return null;
+  }
+
+  function parseJson(text) {
+    if (text === null || text === undefined) return null;
     try {
-      return await response.json();
+      return JSON.parse(text);
     } catch (error) {
-      return null;
+      return undefined;
     }
   }
 
@@ -103,45 +124,109 @@ export function createFirebaseRestTransport({
     async get(path) {
       const result = await call('GET', path);
       if (result.ok === false) return result;
-      const { response } = result;
-      if (response.status === 401 || response.status === 403) {
-        return transportFailure('PERMISSION_DENIED', 'Нет доступа к дневнику');
-      }
-      if (response.status >= 500 || response.status === 429) {
-        return transportFailure('UNKNOWN', 'Сервер временно недоступен');
-      }
-      if (!response.ok) {
-        return transportFailure('UNKNOWN', `Сервер ответил ${response.status}`);
-      }
       try {
-        return { ok: true, value: await response.json() };
-      } catch (error) {
-        return fail('INVALID_RESPONSE', 'Сервер вернул повреждённый ответ',
-          { reason: 'json-parse' }, true);
+        const { response } = result;
+        if (response.status === 401 || response.status === 403) {
+          return transportFailure('PERMISSION_DENIED', 'Нет доступа к дневнику');
+        }
+        if (response.status >= 500 || response.status === 429) {
+          return transportFailure('UNKNOWN', 'Сервер временно недоступен');
+        }
+        if (!response.ok) {
+          return transportFailure('UNKNOWN', `Сервер ответил ${response.status}`);
+        }
+        // Тело читаем под тем же таймером, что и заголовок (№32): ответ
+        // «пришёл», но поток не закончился — это TIMEOUT, а не вечное ожидание.
+        if (result.timedOut()) {
+          return transportFailure('TIMEOUT', 'Сервер не ответил вовремя');
+        }
+        let text;
+        try {
+          text = await readOperationText(result);
+        } catch (error) {
+          // Тело оборвал дедлайн → это TIMEOUT; битый JSON при живом таймере →
+          // INVALID_RESPONSE. Порядок проверок важен: abort бросает исключение,
+          // и без флага мы бы спутали обрыв с повреждённым телом.
+          if (result.timedOut()) {
+            return transportFailure('TIMEOUT', 'Сервер не ответил вовремя');
+          }
+          if (error && (error.name === 'AbortError' || error.name === 'TimeoutError')) {
+            return transportFailure('TIMEOUT', 'Сервер не ответил вовремя');
+          }
+          return fail('INVALID_RESPONSE', 'Сервер вернул повреждённый ответ',
+            { reason: 'json-parse' }, true);
+        } finally {
+          result.releaseTimer();
+        }
+        if (result.timedOut()) {
+          return transportFailure('TIMEOUT', 'Сервер не ответил вовремя');
+        }
+        const value = parseJson(text);
+        if (value === undefined) {
+          return fail('INVALID_RESPONSE', 'Сервер вернул повреждённый ответ',
+            { reason: 'json-parse' }, true);
+        }
+        return { ok: true, value };
+      } finally {
+        result.releaseTimer();
       }
     },
 
     async create(path, value) {
       const result = await call('PUT', path, value);
       if (result.ok === false) return result;
-      const { response } = result;
-      if (response.status === 401 || response.status === 403) {
-        // Rules разрешают только create отсутствующего листа. Отказ на занятом
-        // слоте и на чужой uid выглядят одинаково — различаем контрольным GET.
-        const current = await transport.get(path);
-        if (current.ok && current.value !== null && current.value !== undefined) {
-          return transportFailure('CONFLICT', 'Слот уже занят');
+      try {
+        const { response } = result;
+        if (response.status === 401 || response.status === 403) {
+          // Rules разрешают только create отсутствующего листа. Отказ на занятом
+          // слоте и на чужой uid выглядят одинаково — различаем контрольным GET.
+          const current = await transport.get(path);
+          if (current.ok && current.value !== null && current.value !== undefined) {
+            return transportFailure('CONFLICT', 'Слот уже занят');
+          }
+          return transportFailure('PERMISSION_DENIED', 'Нет доступа к дневнику');
         }
-        return transportFailure('PERMISSION_DENIED', 'Нет доступа к дневнику');
+        if (response.status >= 500 || response.status === 429) {
+          return transportFailure('UNKNOWN', 'Сервер временно недоступен');
+        }
+        if (!response.ok) {
+          return transportFailure('UNKNOWN', `Сервер ответил ${response.status}`);
+        }
+        if (result.timedOut()) {
+          return transportFailure('TIMEOUT', 'Сервер не ответил вовремя');
+        }
+        let text;
+        try {
+          text = await readOperationText(result);
+        } catch (error) {
+          // Тело оборвал дедлайн → это TIMEOUT; битый JSON при живом таймере —
+          // INVALID_RESPONSE. Без проверки флага обрыв спутался бы с битым телом.
+          if (result.timedOut()) {
+            return transportFailure('TIMEOUT', 'Сервер не ответил вовремя');
+          }
+          if (error && (error.name === 'AbortError' || error.name === 'TimeoutError')) {
+            return transportFailure('TIMEOUT', 'Сервер не ответил вовремя');
+          }
+          return fail('INVALID_RESPONSE', 'Сервер вернул повреждённый ответ',
+            { reason: 'json-parse' }, true);
+        } finally {
+          result.releaseTimer();
+        }
+        if (result.timedOut()) {
+          return transportFailure('TIMEOUT', 'Сервер не ответил вовремя');
+        }
+        // Пустое тело RTDB при успешном create — нормальный ответ (null).
+        // Битый JSON — INVALID_RESPONSE: молча вернуть введённое значение
+        // нельзя, оно могло не примениться.
+        const body = parseJson(text);
+        if (body === undefined) {
+          return fail('INVALID_RESPONSE', 'Сервер вернул повреждённый ответ',
+            { reason: 'json-parse' }, true);
+        }
+        return { ok: true, value: body === null ? value : body };
+      } finally {
+        result.releaseTimer();
       }
-      if (response.status >= 500 || response.status === 429) {
-        return transportFailure('UNKNOWN', 'Сервер временно недоступен');
-      }
-      if (!response.ok) {
-        return transportFailure('UNKNOWN', `Сервер ответил ${response.status}`);
-      }
-      const body = await readBody(response);
-      return { ok: true, value: body === null ? value : body };
     },
   };
   return transport;
