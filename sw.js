@@ -197,28 +197,11 @@ const ASSETS = ['./', './index.html', './manifest.json', './icon-180.png', './ic
   './styles/schedule.css', './styles/sheets.css', './styles/prayer.css',
   './styles/toast.css', './styles/settings.css', './styles/stats.css',
   './styles/habits-edit.css', './styles/assistant.css',
-  // PWA-пульт Harness (ТЗ U5): только селекторы экрана ПК-агента
-  './styles/harness.css',
   './styles/mobile.css', './styles/matrix.css',
   // pdf.js (1.7 МБ) в precache не кладём: он нужен только ассистенту и
   // подключается лениво (js/ui/assistant-pdf.js). Файлы остаются в js/vendor
   // и кэшируются обычной стратегией при первом использовании (аудит 2026-12-13).
   './js/data/firebase-auth.js',
-  // PWA-пульт Harness (ТЗ U5): адаптер Bridge-Firebase, чат, контроллер
-  // подтверждений и композиция маршрута
-  './js/harness/firebase.js',
-  './js/harness/chat.js',
-  './js/harness/approvals.js',
-  // F6.1/F6.2/F6.3: владелец геометрии iOS, настройки модели, контракт команд
-  './js/harness/commands.js',
-  './js/harness/viewport.js',
-  './js/harness/settings.js',
-  './js/harness/settings-view.js',
-  // A7 access-v1: чистый модуль политики доступа и его DOM (группа в
-  // настройках, кнопка шапки, inline-предупреждение unrestricted)
-  './js/harness/access.js',
-  './js/harness/access-view.js',
-  './js/harness/index.js',
   './styles/diary.css',
   './js/diary-ui/index.js', './js/diary-ui/session.js',
   './js/diary-ui/dom.js', './js/diary-ui/dialogs.js',

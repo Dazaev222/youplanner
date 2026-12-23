@@ -1,5 +1,5 @@
 body.view-diary, .diary-dialog {color-scheme:light;background:var(--bg);color:var(--text)}
-body.view-diary #header,body.view-diary #tab-bar,body.view-harness #header,body.view-harness #tab-bar {display:none!important}
+body.view-diary #header,body.view-diary #tab-bar {display:none!important}
 #diary-view[hidden],#diary-view [hidden],.diary-dialog [hidden] {display:none!important}
 #diary-view {max-width:680px;margin:auto;min-height:100dvh;padding:16px 16px calc(24px + env(safe-area-inset-bottom));overflow-wrap:anywhere;background:var(--surface-card)}
 .diary-head {display:flex;align-items:center;gap:8px;margin-bottom:24px}.diary-head h1 {flex:1;font-size:20px;margin:0;line-height:1.2}.diary-head .diary-button{padding:8px}

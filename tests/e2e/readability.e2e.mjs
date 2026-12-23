@@ -251,7 +251,7 @@ async function main() {
           assert.ok(item.opacities.every((value) => value === 1), `${width}: opacity предка ${item.selector}`);
         }
         const hidden = await page.evaluate(() => [
-          '#assistant-view', '#harness-view', '#matrix-view', '#diary-view',
+          '#assistant-view', '#matrix-view', '#diary-view',
         ].map((selector) => ({ selector, display: getComputedStyle(document.querySelector(selector)).display })));
         for (const item of hidden) assert.equal(item.display, 'none', `${width}: ${item.selector} нарушает hidden`);
         assert.deepEqual(errors, []);
@@ -297,7 +297,7 @@ async function main() {
     }
   });
 
-  await step('3. Чат, ПК-агент и Матрица сохраняют рабочую геометрию', async () => {
+  await step('3. Чат и Матрица сохраняют рабочую геометрию', async () => {
     for (const width of [390, 768, 1440]) {
       const { context, page, errors } = await newPage(browser, width, true);
       try {
@@ -321,23 +321,6 @@ async function main() {
           `${width}: чат вышел за каркас (${JSON.stringify(chat.view)})`);
         assert.ok(chat.form.bottom <= 900.5 && chat.form.height > 0 && chat.input.width > 0, `${width}: поле ввода чата потеряно`);
         assert.ok(chat.scrollable && ['auto', 'scroll'].includes(chat.overflow), `${width}: лента чата не прокручивается`);
-
-        await openScreen(page, '#harness-btn', '#harness-view');
-        const harness = await page.evaluate(() => {
-          const view = document.getElementById('harness-view').getBoundingClientRect();
-          const feed = document.getElementById('harness-messages');
-          return {
-            width: view.width,
-            header: getComputedStyle(document.getElementById('header')).display,
-            tab: getComputedStyle(document.getElementById('tab-bar')).display,
-            overflow: getComputedStyle(feed).overflowY,
-          };
-        });
-        assert.ok(harness.width <= Math.max(width, 1024) + 0.5,
-          `${width}: ПК-агент вышел за каркас (${harness.width}px)`);
-        assert.equal(harness.header, 'none');
-        assert.equal(harness.tab, 'none');
-        assert.ok(['auto', 'scroll'].includes(harness.overflow));
 
         await openScreen(page, '#settings-btn', '#settings-view');
         await page.evaluate(() => document.getElementById('settings-stats').click());

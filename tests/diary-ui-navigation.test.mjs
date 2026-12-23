@@ -6,7 +6,7 @@ test('Дневник зарегистрирован и обе самостоят
   const { context: c } = loadApp();
   assert.ok(c.screenNames().includes('diary'));
   c.isMobileView = () => true;
-  for (const name of ['diary', 'harness']) {
+  for (const name of ['diary']) {
     const changes = [];
     c.setHidden = (id, value) => changes.push([id, value]);
     c.applyScreen(name, 'main');
