@@ -1,6 +1,6 @@
 // Контекст общего анализа Дневника в чате ассистента (мастер-ТЗ §5.3.1).
 //
-// Чистый адаптер разрешённого dataset (js/harness/diary/analysis.js,
+// Чистый адаптер разрешённого dataset (js/diary/analysis.js,
 // buildAnalysisDataset) в типизированный запрос общего чата:
 //   { kind: 'diary-analysis', requestId, sourceFingerprint, asOfMs,
 //     completeness, coveredEventIds, messages }

@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { syncStatusText } from '../js/harness/diary-ui/status.js';
+import { syncStatusText } from '../js/diary-ui/status.js';
 
 const SYNCED = 'Данные синхронизированы';
 

@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 
 import {
   createFirebaseRestTransport,
-} from '../js/harness/diary/composition.js';
-import { createFirebaseRepository } from '../js/harness/diary/firebase-repository.js';
+} from '../js/diary/composition.js';
+import { createFirebaseRepository } from '../js/diary/firebase-repository.js';
 
 const DATABASE = 'https://example.firebaseio.com/root';
 

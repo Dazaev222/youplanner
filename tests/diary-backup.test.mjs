@@ -8,18 +8,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { IDBFactory } from 'fake-indexeddb';
 
-import { createDiaryStore } from '../js/harness/diary/indexeddb-store.js';
-import { createFirebaseRepository } from '../js/harness/diary/firebase-repository.js';
-import { replayJournal } from '../js/harness/diary/projection.js';
-import { hashExport, hashSnapshot } from '../js/harness/diary/canonical.js';
-import { LIMITS, SCHEMA_VERSION } from '../js/harness/diary/schema.js';
+import { createDiaryStore } from '../js/diary/indexeddb-store.js';
+import { createFirebaseRepository } from '../js/diary/firebase-repository.js';
+import { replayJournal } from '../js/diary/projection.js';
+import { hashExport, hashSnapshot } from '../js/diary/canonical.js';
+import { LIMITS, SCHEMA_VERSION } from '../js/diary/schema.js';
 import {
   exportDiary,
   validateImport,
   planImport,
   executeImport,
   resumeImport,
-} from '../js/harness/diary/backup.js';
+} from '../js/diary/backup.js';
 import { createMemoryServer } from './helpers/diary-memory-server.mjs';
 
 const UID = 'uid-owner';

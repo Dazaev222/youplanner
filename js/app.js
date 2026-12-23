@@ -342,7 +342,7 @@ const ROUTE_RENDER = {
     renderStatsView();
     const link = document.getElementById('diary-overview-open');
     if (link) link.onclick = () => { diaryInitialScreen = 'statistics'; switchAppView('diary'); };
-    import('./harness/diary-ui/overview.js').then(m => m.loadDiaryOverview(document.getElementById('diary-overview-text'))).catch(() => {});
+    import('./diary-ui/overview.js').then(m => m.loadDiaryOverview(document.getElementById('diary-overview-text'))).catch(() => {});
   },
   'stats-qaza': renderStatsQazaView,
   // Вход в список обнуляет выбранную привычку: карточка открывается только
@@ -365,7 +365,7 @@ const ROUTE_RENDER = {
   'diary': function () {
     if (diarySession) return;
     const generation = ++diaryLoadGeneration;
-    import('./harness/diary-ui/index.js').then(({ mountDiary }) => {
+    import('./diary-ui/index.js').then(({ mountDiary }) => {
       if (generation === diaryLoadGeneration && currentView === 'diary') {
         diarySession = mountDiary({
           onBack: () => switchAppView('main'),

@@ -9,7 +9,7 @@ import {
   calculateStatistics,
   splitIntervalByMonth,
   calculateFrequencies,
-} from '../js/harness/diary/statistics.js';
+} from '../js/diary/statistics.js';
 
 const MINUTE = 60000;
 const HOUR = 60 * MINUTE;

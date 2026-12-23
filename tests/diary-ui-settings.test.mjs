@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { settingsLinks, importSummary, statisticPeriod, periodStreaks } from '../js/harness/diary-ui/settings.js';
+import { settingsLinks, importSummary, statisticPeriod, periodStreaks } from '../js/diary-ui/settings.js';
 test('серия и рекорд доступны и в «Текущем месяце» из данных сервиса', () => {
   const projection = { currentMs: 7000, bestMs: 9000, periods: { allTime: { currentMs: 7000, bestMs: 9000 }, currentMonth: { relapseCount: 2 } } };
   assert.deepEqual(periodStreaks(projection, 'allTime'), { currentMs: 7000, bestMs: 9000 });

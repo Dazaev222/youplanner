@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-const d=await import('../js/harness/diary-ui/dialogs.js').catch(()=>({}));
+const d=await import('../js/diary-ui/dialogs.js').catch(()=>({}));
 test('черновики: часы >23, ноль, пробелы, причина без триггера',()=>{
  assert.equal(typeof d.normalizeDuration,'function');
  assert.equal(d.normalizeDuration('0'),'00:00');
@@ -47,7 +47,7 @@ function findAll(node,pred,out=[]){if(pred(node))out.push(node);for(const c of n
 test('showInitialization: после ошибки диалог закрывается кнопкой и снимает inert',async()=>{
  const prev=globalThis.document,doc=makeDoc();globalThis.document=doc;
  try {
-  const {showInitialization}=await import('../js/harness/diary-ui/dialogs.js');
+  const {showInitialization}=await import('../js/diary-ui/dialogs.js');
   let refreshed=0;
   const d=showInitialization({service:{initializeDiary:async()=>({ok:false,error:{code:'ONLINE_REQUIRED'}})},refresh:async()=>{refreshed++;}});
   assert.equal(doc.inert,true);
@@ -69,7 +69,7 @@ test('showInitialization: после ошибки диалог закрывае�
 test('showInitialization: успех по-прежнему закрывает диалог и обновляет данные',async()=>{
  const prev=globalThis.document,doc=makeDoc();globalThis.document=doc;
  try {
-  const {showInitialization}=await import('../js/harness/diary-ui/dialogs.js');
+  const {showInitialization}=await import('../js/diary-ui/dialogs.js');
   let refreshed=0;
   const d=showInitialization({service:{initializeDiary:async()=>({ok:true})},refresh:async()=>{refreshed++;}});
   findAll(d.node,n=>n.tagName==='input')[0].value='2:30';

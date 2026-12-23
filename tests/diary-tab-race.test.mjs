@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { IDBFactory } from 'fake-indexeddb';
 
-import { createDiaryStore } from '../js/harness/diary/indexeddb-store.js';
-import { createSyncQueue } from '../js/harness/diary/sync.js';
+import { createDiaryStore } from '../js/diary/indexeddb-store.js';
+import { createSyncQueue } from '../js/diary/sync.js';
 
 const UID = 'uid-tab';
 const JOURNAL = 'journal-tab';
@@ -65,7 +65,7 @@ test('две вкладки на одном IndexedDB: вторая не про�
 
 test('ownerId вкладки больше не равен литералу sync', async () => {
   const source = await readFile(
-    new URL('../js/harness/diary/sync.js', import.meta.url), 'utf8');
+    new URL('../js/diary/sync.js', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /ownerId\s*=\s*'sync'/,
     'дефолт sync делал lease бессмысленным для двух вкладок');
   assert.match(source, /newId\(|ownerId/,

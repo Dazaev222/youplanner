@@ -10,8 +10,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadApp } from './helpers/load-app.mjs';
-import { renderAnalysis } from '../js/harness/diary-ui/analysis.js';
-import { hashSnapshot } from '../js/harness/diary/canonical.js';
+import { renderAnalysis } from '../js/diary-ui/analysis.js';
+import { hashSnapshot } from '../js/diary/canonical.js';
 
 const T0 = Date.parse('2026-01-01T00:00:00Z');
 const DAY = 86400000;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildEventChanges, saveEventDraft, eventFormValues, reloadEventForm } from '../js/harness/diary-ui/history.js';
+import { buildEventChanges, saveEventDraft, eventFormValues, reloadEventForm } from '../js/diary-ui/history.js';
 
 function localInputValue(ms) {
   const date = new Date(ms);

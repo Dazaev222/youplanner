@@ -16,7 +16,7 @@ import {
   validateMutation,
   validateAnalysis,
   validateExport,
-} from '../js/harness/diary/schema.js';
+} from '../js/diary/schema.js';
 
 const BASE = 1790000000000;
 

@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { leaveDecision, SAVING_MESSAGE } from '../js/harness/diary-ui/leave.js';
+import { leaveDecision, SAVING_MESSAGE } from '../js/diary-ui/leave.js';
 
 test('во время сохранения выход запрещён с явным статусом', () => {
   assert.deepEqual(leaveDecision({ saving: true }), {
@@ -42,7 +42,7 @@ test('подтверждённый черновик и фоновая синхр
 
 test('canLeave показывает причину и не оставляет статус после выхода', async () => {
   const source = await readFile(
-    new URL('../js/harness/diary-ui/index.js', import.meta.url), 'utf8');
+    new URL('../js/diary-ui/index.js', import.meta.url), 'utf8');
   const match = source.match(/function canLeave\(\) \{([\s\S]*?)\n  \}/);
   assert.ok(match, 'не найден canLeave()');
   const body = match[1];

@@ -1,6 +1,6 @@
 // Контекст общего анализа Дневника в чате ассистента (мастер-ТЗ §5.3.1).
 //
-// Чистый адаптер разрешённого датасета из js/harness/diary/analysis.js
+// Чистый адаптер разрешённого датасета из js/diary/analysis.js
 // (buildAnalysisDataset) в типизированный запрос основного чата:
 //
 //   { kind: 'diary-analysis', requestId, sourceFingerprint, asOfMs,
@@ -18,8 +18,8 @@
 //
 // Модуль не делает сетевых и персональных ходов: без DOM, localStorage и fetch.
 
-import { ANALYSIS_LIMITS, planAnalysisChunks } from '../harness/diary/analysis.js';
-import { formatDiaryDuration } from '../harness/diary-ui/view-model.js';
+import { ANALYSIS_LIMITS, planAnalysisChunks } from '../diary/analysis.js';
+import { formatDiaryDuration } from '../diary-ui/view-model.js';
 
 // Поля датасета, которые адаптер имеет право читать. Всё остальное
 // (uid/deviceId/journalId/outbox/прочее) игнорируется ещё на входе.

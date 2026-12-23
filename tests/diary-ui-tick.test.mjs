@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 import {
   buildDiaryViewModel,
   tickDiaryViewModel,
-} from '../js/harness/diary-ui/view-model.js';
+} from '../js/diary-ui/view-model.js';
 
 const START = 1_000_000;
 
@@ -40,7 +40,7 @@ test('tickDiaryViewModel считает таймер по кэшу, не пер�
 
 test('tick() в diary-ui/index.js не вызывает buildDiaryViewModel', async () => {
   const source = await readFile(
-    new URL('../js/harness/diary-ui/index.js', import.meta.url), 'utf8');
+    new URL('../js/diary-ui/index.js', import.meta.url), 'utf8');
   const match = source.match(/function tick\(\) \{([\s\S]*?)\n  \}/);
   assert.ok(match, 'не найден tick()');
   const body = match[1];
@@ -55,7 +55,7 @@ test('tick() в diary-ui/index.js не вызывает buildDiaryViewModel', as
 
 test('view-model пересобирается при смене данных, а не в tick', async () => {
   const source = await readFile(
-    new URL('../js/harness/diary-ui/index.js', import.meta.url), 'utf8');
+    new URL('../js/diary-ui/index.js', import.meta.url), 'utf8');
   assert.match(source, /rebuildViewModel|updateViewModel|viewModel\s*=\s*buildDiaryViewModel/,
     'нужна точка пересборки кэша при инициализации/синхронизации');
 });

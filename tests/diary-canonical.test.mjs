@@ -11,7 +11,7 @@ import {
   hashSnapshot,
   hashExport,
   sha256,
-} from '../js/harness/diary/canonical.js';
+} from '../js/diary/canonical.js';
 
 const HASH_RE = /^sha256:[0-9a-f]{64}$/;
 

@@ -7,7 +7,7 @@ import { newId } from './ids.js';
 import { createFirebaseRepository } from './firebase-repository.js';
 import { createDiaryService } from './index.js';
 import { createDiaryStore, DB_NAME } from './indexeddb-store.js';
-import { FIREBASE_ROOT_URL } from '../../sync/core.js';
+import { FIREBASE_ROOT_URL } from '../sync/core.js';
 
 export const DIARY_JOURNAL_KEY_PREFIX = 'youplanner.diary.journalId';
 export const DIARY_DEVICE_KEY = 'youplanner.diary.deviceId';
@@ -282,7 +282,7 @@ export function createAnalysisProvider({
 }
 
 async function browserAuthAdapter() {
-  const module = await import('../../data/firebase-auth.js');
+  const module = await import('../data/firebase-auth.js');
   return {
     async getUid() {
       const owner = module.getOwnerAccount();

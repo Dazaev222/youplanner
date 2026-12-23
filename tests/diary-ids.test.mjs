@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { newId, assertFirebaseKey, isFirebaseKey, RESERVED_OPERATION_ID } from '../js/harness/diary/ids.js';
+import { newId, assertFirebaseKey, isFirebaseKey, RESERVED_OPERATION_ID } from '../js/diary/ids.js';
 
 const UUID_SOURCE = {
   randomUUID: () => '00000000-1111-4222-8333-444444444444',

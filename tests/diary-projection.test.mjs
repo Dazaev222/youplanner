@@ -10,7 +10,7 @@ import {
   effectiveTriggers,
   effectivePolicy,
   replayJournal,
-} from '../js/harness/diary/projection.js';
+} from '../js/diary/projection.js';
 
 const BASE = 1790000000000;
 const EVENT_A = 'event-a';

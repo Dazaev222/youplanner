@@ -53,7 +53,7 @@ function readCloudRoots() {
   // Дневник адресует свой корень через journalPath(), а не через js/sync/core.js.
   // Берём имя корня из исходника, чтобы тест проверял контракт кода, а не
   // список, продублированный в тесте.
-  const diarySource = readFileSync(join(ROOT, 'js/harness/diary/firebase-repository.js'), 'utf8');
+  const diarySource = readFileSync(join(ROOT, 'js/diary/firebase-repository.js'), 'utf8');
   const diaryMatch = diarySource.match(/return `([a-zA-Z0-9]+)\//);
   const diaryRoot = diaryMatch ? diaryMatch[1] : null;
   assert.ok(diaryRoot, 'в firebase-repository.js не найден корень journalPath');

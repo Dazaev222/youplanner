@@ -1,14 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { calculateRingProgress } from '../js/harness/diary-ui/milestones.js';
-import { buildDiaryViewModel } from '../js/harness/diary-ui/view-model.js';
+import { calculateRingProgress } from '../js/diary-ui/milestones.js';
+import { buildDiaryViewModel } from '../js/diary-ui/view-model.js';
 
 test('дерево — чёрный силуэт с листвой, без прежних круглых крон; кольцо отдельно', async () => {
-  const source = await readFile(new URL('../js/harness/diary-ui/index.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/diary-ui/index.js', import.meta.url), 'utf8');
   const markup = source.match(/graphic.innerHTML = '([^']+)';/)[1];
-  assert.match(markup, /<image href="js\/harness\/diary-ui\/tree-reference.png" x="41" y="50" width="114" height="108"/);
-  const image = await readFile(new URL('../js/harness/diary-ui/tree-reference.png', import.meta.url));
+  assert.match(markup, /<image href="js\/diary-ui\/tree-reference.png" x="41" y="50" width="114" height="108"/);
+  const image = await readFile(new URL('../js/diary-ui/tree-reference.png', import.meta.url));
   assert.equal(image.subarray(1, 4).toString(), 'PNG');
   assert.doesNotMatch(markup, /class="diary-leaf"/);
   assert.equal((markup.match(/<circle /g) || []).length, 2);

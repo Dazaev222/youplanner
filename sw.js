@@ -184,7 +184,10 @@
 // main начиная с v70: устройство продолжало крутить старые байты. Плюс
 // ветка cache-first для same-origin .mjs — ленивые модули pdf.js после
 // первого открытия работают офлайн. Состав ASSETS с v70 не менялся.
-const CACHE = 'youplanner-v71';
+// v72 (v71 -> v72): дневник вынесен из js/harness в js/diary и js/diary-ui,
+// PWA-пульт Harness удалён — его модули, стили и записи precache убраны.
+// Состав и пути ASSETS изменены, поэтому старый кэш должен вытесниться.
+const CACHE = 'youplanner-v72';
 // Иконки — все из manifest.json: отсутствующая в кэше иконка ломала бы
 // офлайн-установку PWA (аудит 2026-10-31: icon-512.png не кэшировался)
 const ASSETS = ['./', './index.html', './manifest.json', './icon-180.png', './icon-512.png', './icon.svg',
@@ -217,18 +220,18 @@ const ASSETS = ['./', './index.html', './manifest.json', './icon-180.png', './ic
   './js/harness/access-view.js',
   './js/harness/index.js',
   './styles/diary.css',
-  './js/harness/diary-ui/index.js', './js/harness/diary-ui/session.js',
-  './js/harness/diary-ui/dom.js', './js/harness/diary-ui/dialogs.js',
-  './js/harness/diary-ui/history.js', './js/harness/diary-ui/view-model.js',
-  './js/harness/diary-ui/leave.js', './js/harness/diary-ui/status.js',
-  './js/harness/diary-ui/milestones.js', './js/harness/diary-ui/settings.js', './js/harness/diary-ui/categories.js', './js/harness/diary-ui/analysis.js', './js/harness/diary-ui/overview.js',
-  './js/harness/diary/index.js', './js/harness/diary/composition.js',
-  './js/harness/diary/analysis.js', './js/harness/diary/backup.js',
-  './js/harness/diary/canonical.js', './js/harness/diary/clock.js',
-  './js/harness/diary/commands.js', './js/harness/diary/errors.js',
-  './js/harness/diary/firebase-repository.js', './js/harness/diary/ids.js',
-  './js/harness/diary/indexeddb-store.js', './js/harness/diary/projection.js',
-  './js/harness/diary/schema.js', './js/harness/diary/statistics.js', './js/harness/diary/sync.js',
+  './js/diary-ui/index.js', './js/diary-ui/session.js',
+  './js/diary-ui/dom.js', './js/diary-ui/dialogs.js',
+  './js/diary-ui/history.js', './js/diary-ui/view-model.js',
+  './js/diary-ui/leave.js', './js/diary-ui/status.js',
+  './js/diary-ui/milestones.js', './js/diary-ui/settings.js', './js/diary-ui/categories.js', './js/diary-ui/analysis.js', './js/diary-ui/overview.js',
+  './js/diary/index.js', './js/diary/composition.js',
+  './js/diary/analysis.js', './js/diary/backup.js',
+  './js/diary/canonical.js', './js/diary/clock.js',
+  './js/diary/commands.js', './js/diary/errors.js',
+  './js/diary/firebase-repository.js', './js/diary/ids.js',
+  './js/diary/indexeddb-store.js', './js/diary/projection.js',
+  './js/diary/schema.js', './js/diary/statistics.js', './js/diary/sync.js',
   // Общие примитивы структуры значений (аудит 2026-11-13, YP-08)
   './js/core/struct.js',
   './js/sync/sync.js',

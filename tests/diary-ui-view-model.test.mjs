@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-const vm = await import('../js/harness/diary-ui/view-model.js').catch(() => ({}));
-const months = await import('../js/harness/diary-ui/milestones.js').catch(() => ({}));
+const vm = await import('../js/diary-ui/view-model.js').catch(() => ({}));
+const months = await import('../js/diary-ui/milestones.js').catch(() => ({}));
 test('представление: ноль, сутки, >99 дней, актуальные последние четыре', () => {
   assert.equal(typeof vm.durationParts, 'function');
   assert.deepEqual(vm.durationParts(0), ['0','00','00','00']);

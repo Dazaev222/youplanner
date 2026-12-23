@@ -8,7 +8,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import {
   createDiaryComposition,
   DIARY_JOURNAL_KEY_PREFIX,
-} from '../js/harness/diary/composition.js';
+} from '../js/diary/composition.js';
 import { createMemoryServer } from './helpers/diary-memory-server.mjs';
 
 const UID = 'uid-owner';

@@ -5,10 +5,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { IDBFactory } from 'fake-indexeddb';
 
-import { createDiaryStore } from '../js/harness/diary/indexeddb-store.js';
-import { createFirebaseRepository } from '../js/harness/diary/firebase-repository.js';
-import { createSyncQueue } from '../js/harness/diary/sync.js';
-import { hashSnapshot } from '../js/harness/diary/canonical.js';
+import { createDiaryStore } from '../js/diary/indexeddb-store.js';
+import { createFirebaseRepository } from '../js/diary/firebase-repository.js';
+import { createSyncQueue } from '../js/diary/sync.js';
+import { hashSnapshot } from '../js/diary/canonical.js';
 import { createMemoryServer } from './helpers/diary-memory-server.mjs';
 
 const UID = 'uid-1';

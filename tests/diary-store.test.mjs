@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { IDBFactory } from 'fake-indexeddb';
 
-import { createDiaryStore, mapStorageError } from '../js/harness/diary/indexeddb-store.js';
+import { createDiaryStore, mapStorageError } from '../js/diary/indexeddb-store.js';
 
 const NOW = 1790000000000;
 const UID = 'uid-owner-1';

@@ -940,7 +940,7 @@ async function requestAssistantReply() {
 }
 
 // --- Общий анализ Дневника в чат ассистента ------------------------------------
-// Вход: типизированный dataset из дневника (js/harness/diary/analysis.js,
+// Вход: типизированный dataset из дневника (js/diary/analysis.js,
 // buildAnalysisDataset) и опциональные requestId/signal/лимиты. Состояния:
 // отмена, офлайн, занято, невалидный датасет/бюджет, ключ — до хода к API.
 // Ответ модели возвращается как текст и пишется в историю с contextKind

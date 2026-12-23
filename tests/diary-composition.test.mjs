@@ -11,7 +11,7 @@ import {
   createDiaryComposition,
   createFirebaseRestTransport,
   createLocalKeyStore,
-} from '../js/harness/diary/composition.js';
+} from '../js/diary/composition.js';
 import { createMemoryServer } from './helpers/diary-memory-server.mjs';
 
 const UID = 'uid-owner';

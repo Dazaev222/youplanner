@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createClock, syncClock } from '../js/harness/diary/clock.js';
+import { createClock, syncClock } from '../js/diary/clock.js';
 
 function makeClock(overrides = {}) {
   let wall = 1790000000000;

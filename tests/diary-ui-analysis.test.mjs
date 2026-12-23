@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const a = await import('../js/harness/diary-ui/analysis.js').catch(() => ({}));
+const a = await import('../js/diary-ui/analysis.js').catch(() => ({}));
 test('PROVIDER_KEY_MISSING открывает настройки ключа и даёт понятное сообщение', () => {
   assert.equal(typeof a.analysisFailure, 'function');
   let opened = 0;

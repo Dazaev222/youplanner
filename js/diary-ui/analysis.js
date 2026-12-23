@@ -8,14 +8,14 @@ export function analysisFailure(error, openKeySettings) {
 }
 function openKeySettings() {
   // Ключ дневника — тот же youplanner.api_key, который вводит модалка настроек ассистента.
-  import('../../ui/assistant-view.js').then(m => m.openAssistantKeyModal('api')).catch(() => {});
+  import('../ui/assistant-view.js').then(m => m.openAssistantKeyModal('api')).catch(() => {});
 }
 // Модель берём из настроек ассистента: показываем её в сводке согласия и
 // проверяем свежесть на подтверждении. Без доступа к модулю (старый клиент,
 // не-браузерное окружение) — пустая строка, проверка модели просто пропускается.
 async function assistantChatModel() {
   try {
-    const m = await import('../../ui/assistant-view.js');
+    const m = await import('../ui/assistant-view.js');
     return typeof m.readAssistantModel === 'function' ? String(m.readAssistantModel() || '') : '';
   } catch (e) { return ''; }
 }

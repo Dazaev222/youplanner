@@ -63,7 +63,7 @@ async function step(name, fn) {
   }
 }
 
-// Серверный журнал дневника: валидные записи по схеме (js/harness/diary/schema.js).
+// Серверный журнал дневника: валидные записи по схеме (js/diary/schema.js).
 // times относительные — fixture не привязан к дате запуска.
 function journalFixture() {
   const now = Date.now();

@@ -11,11 +11,11 @@ import {
   validateAnalysisProposal,
   prepareCategoryPolicy,
   applyAnalysis,
-} from '../js/harness/diary/analysis.js';
-import { hashSnapshot } from '../js/harness/diary/canonical.js';
-import { createDiaryService } from '../js/harness/diary/index.js';
-import { createDiaryStore } from '../js/harness/diary/indexeddb-store.js';
-import { createFirebaseRepository } from '../js/harness/diary/firebase-repository.js';
+} from '../js/diary/analysis.js';
+import { hashSnapshot } from '../js/diary/canonical.js';
+import { createDiaryService } from '../js/diary/index.js';
+import { createDiaryStore } from '../js/diary/indexeddb-store.js';
+import { createFirebaseRepository } from '../js/diary/firebase-repository.js';
 import { createMemoryServer } from './helpers/diary-memory-server.mjs';
 import { IDBFactory } from 'fake-indexeddb';
 
@@ -657,7 +657,7 @@ test('requestAnalysis: ответ крупнее 1 MiB не становится
 });
 
 test('validateAnalysis: анализ крупнее 1 MiB отклоняется как LIMIT_EXCEEDED', async () => {
-  const { validateAnalysis } = await import('../js/harness/diary/schema.js');
+  const { validateAnalysis } = await import('../js/diary/schema.js');
   const name = 'Я'.repeat(200);
   const categories = [];
   for (let i = 0; i < 3000; i += 1) categories.push({ id: `category-${i}`, name });
@@ -686,7 +686,7 @@ test('validateAnalysis: анализ крупнее 1 MiB отклоняется
 // Лимит считается в байтах UTF-8, а не в символах: кириллица — 2 байта,
 // эмодзи (суррогатная пара) — 4 байта, одиночный суррогат — 3 байта.
 test('analysisSizeError: граница 1 MiB в байтах для кириллицы (2 байта на символ)', async () => {
-  const { analysisSizeError } = await import('../js/harness/diary/schema.js');
+  const { analysisSizeError } = await import('../js/diary/schema.js');
   const cyr = '\u042F';
   const atLimit = cyr.repeat(ONE_MIB / 2);
   assert.equal(Buffer.byteLength(atLimit), ONE_MIB);
@@ -702,7 +702,7 @@ test('analysisSizeError: граница 1 MiB в байтах для кирил�
 });
 
 test('analysisSizeError: граница 1 MiB в байтах для эмодзи (4 байта, суррогатная пара)', async () => {
-  const { analysisSizeError } = await import('../js/harness/diary/schema.js');
+  const { analysisSizeError } = await import('../js/diary/schema.js');
   const emoji = '\u{1F600}';
   const atLimit = emoji.repeat(ONE_MIB / 4);
   assert.equal(Buffer.byteLength(atLimit), ONE_MIB);
@@ -716,7 +716,7 @@ test('analysisSizeError: граница 1 MiB в байтах для эмодз�
 });
 
 test('analysisSizeError: счёт байтов совпадает с Buffer.byteLength на смешанном тексте', async () => {
-  const { analysisSizeError } = await import('../js/harness/diary/schema.js');
+  const { analysisSizeError } = await import('../js/diary/schema.js');
   const parts = ['a', '\u042F', '\u20AC', '\u{1F600}', '\uD800', '\uDC00', '\u{1F468}\u200D\u{1F469}'];
   for (let i = 0; i < parts.length; i += 1) {
     for (let j = 0; j < parts.length; j += 1) {
