@@ -221,12 +221,17 @@ export function archiveHistories(now) {
   const archive = loadArchive() || emptyArchive();
   let changed = false;
 
+  // Снимок исходных значений разделов (№15): нужен для отката, если сводки
+  // потом не запишутся. undefined — раздела нет, откатывать нечего.
+  const originals = {};
+
   // Сон: история внутри ключа youplanner.sleep.
   try {
     const sleep = loadSleep();
     if (sleep && Array.isArray(sleep.history) && sleep.history.length > 0) {
       const parts = splitByDate(sleep.history, cutoff);
       if (parts.archived.length > 0) {
+        originals.sleep = sleep;
         archive.sleep = {
           months: mergeMonthMaps(archive.sleep && archive.sleep.months, archiveSleepMonths(parts.archived)),
         };
@@ -245,6 +250,7 @@ export function archiveHistories(now) {
     if (fast && Array.isArray(fast.history) && fast.history.length > 0) {
       const parts = splitByDate(fast.history, cutoff);
       if (parts.archived.length > 0) {
+        originals.fast = fast;
         archive.fast = {
           months: mergeMonthMaps(archive.fast && archive.fast.months, archiveFastMonths(parts.archived)),
           since: archive.fast && archive.fast.since ? archive.fast.since : parts.archived[0].date,
@@ -279,6 +285,7 @@ export function archiveHistories(now) {
     if (log && Array.isArray(log.entries) && log.entries.length > 0) {
       const parts = splitByDate(log.entries, cutoff);
       if (parts.archived.length > 0) {
+        originals.log = log;
         archive.qaza = {
           months: mergeMonthMaps(archive.qaza && archive.qaza.months, archiveQazaLogMonths(parts.archived)),
         };
@@ -308,6 +315,7 @@ export function archiveHistories(now) {
       else kept[date] = records[date];
     }
     if (archivedDays.length > 0) {
+      originals.records = Object.assign({}, records);
       archive.records = {
         months: mergeMonthMaps(archive.records && archive.records.months, archiveRecordsMonths(records, archivedDays)),
       };
@@ -317,12 +325,29 @@ export function archiveHistories(now) {
     console.error('archiveHistories: записи не заархивированы', e);
   }
 
+  // Итог прохода — конъюнкция (№15): успех засчитывается, только если записались
+  // И срезанные разделы, И сводки. При отказе saveArchive успешно срезанные
+  // разделы откатываются повторной записью прежних значений — иначе детализация
+  // исчезает «в никуда»: сводки её не приняли, а данные уже стёрты.
+  if (changed && !saveArchive(archive)) {
+    revertSectionWaits(originals);
+    return false;
+  }
   if (changed) {
-    saveArchive(archive);
     // Одна правка на все разделы: подписчик поставит одну отложенную отправку
     bus.emit('data:changed');
   }
   return changed;
+}
+
+// Откат срезов после отказа saveArchive (№15). originals — значения, прочитанные
+// до первых записей прохода (см. archiveHistories). safeSetItem при повторном
+// отказе просто вернёт false — состояние не станет хуже прежнего.
+function revertSectionWaits(originals) {
+  try { if (originals.sleep !== undefined) saveSleepRecord(originals.sleep); } catch (e) { console.error('archiveHistories: откат сна не удался', e); }
+  try { if (originals.fast !== undefined) safeSetItem(FAST_KEY, JSON.stringify(originals.fast)); } catch (e) { console.error('archiveHistories: откат уразы не удался', e); }
+  try { if (originals.log !== undefined) safeSetItem(QAZA_LOG_KEY, JSON.stringify(originals.log)); } catch (e) { console.error('archiveHistories: откат журнала каза не удался', e); }
+  try { if (originals.records !== undefined) saveRecords(originals.records); } catch (e) { console.error('archiveHistories: откат записей не удался', e); }
 }
 
 // Начало истории уразы для строки «История копится с»: минимум по оставшейся
