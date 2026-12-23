@@ -10,11 +10,12 @@
 // их проверяет tests/assistant.test.mjs.
 //
 // И — фолбэк для сканов: у файла без текстового слоя первые страницы
-// рендерятся в canvas и сжимаются через общий compressImage, а к запросу
-// уходят тем же vision-путём, что и фото в чате (assistant-vision.js).
+// рендерятся в canvas и кодируются сразу из canvas общей лестницей
+// encodeCanvasBlob (js/data/image.js), а к запросу уходят тем же
+// vision-путём, что и фото в чате (assistant-vision.js).
 
 import { showErrorToast, showToast } from '../core/dom.js';
-import { canvasToBlob, compressImage } from '../data/image.js';
+import { encodeCanvasBlob } from '../data/image.js';
 import { IMAGE_MAX_BYTES, IMAGE_MAX_SIDE, blobToDataURL } from './assistant-media.js';
 
 // Потолок страниц 200: файлы «100+ страниц» из сценария тестирования раньше
@@ -383,8 +384,9 @@ function pdfSpreadPick(chunks, budget) {
 }
 
 // Рендер первых страниц скана в сжатые dataURL для Vision. Каждая страница:
-// pdf.js рисует её в canvas, затем общий compressImage (js/data/image.js)
-// гонит кадр по своей лестнице WebP → JPEG до потолка размера. Ошибка одной
+// pdf.js рисует её в canvas, затем encodeCanvasBlob (js/data/image.js) кодирует
+// этот canvas напрямую по лестнице WebP → JPEG до потолка размера — без
+// промежуточного PNG и обратного декодирования (аудит №72). Ошибка одной
 // страницы (битый объект, нехватка памяти) не роняет остальные: частичный
 // фолбэк лучше пустого.
 async function renderPdfScanPages(doc, docPages, fileName) {
@@ -407,19 +409,17 @@ async function renderPdfScanPages(doc, docPages, fileName) {
       canvas.height = Math.max(1, Math.round(viewport.height));
       const ctx = canvas.getContext('2d');
       await page.render({ canvasContext: ctx, viewport: viewport }).promise;
-      // Промежуточный PNG без потерь: выбор WebP/JPEG и потолок размера —
-      // забота compressImage, здесь кадр нужен как есть
-      const raw = await canvasToBlob(canvas, 'image/png');
-      if (!raw) throw new Error('canvas не отдал PNG-кадр');
-      const compressed = await compressImage(raw, {
-        maxSide: IMAGE_MAX_SIDE,
+      // Кадр отрисован в целевом размере: кодируем его сразу, без
+      // промежуточного PNG (аудит №72)
+      const blob = await encodeCanvasBlob(canvas, {
         maxBytes: IMAGE_MAX_BYTES,
       });
+      if (!blob) throw new Error('canvas не отдал ни одного кадра');
       images.push({
-        dataUrl: await blobToDataURL(compressed.blob),
+        dataUrl: await blobToDataURL(blob),
         // Имя страницы попадает в маркер [фото: …] истории и в чип вложений
         name: fileName + ' — стр. ' + i,
-        bytes: compressed.blob.size,
+        bytes: blob.size,
       });
       page.cleanup();
     } catch (e) {

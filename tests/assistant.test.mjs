@@ -1615,3 +1615,43 @@ test('№51: скан после текстового PDF не оставляе�
       'вложение осталось от прежнего файла');
   });
 });
+
+/* --- №72: страница скана кодируется из canvas один раз ---------------------- */
+
+// Прежде кадр страницы сначала кодировался в PNG, затем compressImage
+// декодировал этот PNG обратно и кодировал снова по лестнице WebP → JPEG.
+// Лишний круг «encode PNG + decode + encode» на каждой странице дорог по
+// памяти и времени на телефоне: страницу надо кодировать прямо из canvas.
+
+test('№72: страница скана кодируется из canvas один раз, без промежуточного PNG', async () => {
+  const doc = fakePdfDoc({ text: '1' });
+  await withPdfStubs(doc, async () => {
+    const encodes = [];
+    let decodes = 0;
+    const realCreate = globalThis.document.createElement;
+    globalThis.document.createElement = (tag) => {
+      const node = realCreate(tag);
+      if (tag === 'canvas') {
+        node.toBlob = (cb, type, quality) => {
+          encodes.push({ type, quality });
+          cb(new Blob([new Uint8Array([137, 80, 78, 71])], { type: type || 'image/png' }));
+        };
+      }
+      return node;
+    };
+    globalThis.createImageBitmap = () => {
+      decodes += 1;
+      return Promise.resolve({ width: 100, height: 100, close() {} });
+    };
+
+    await pdfModule.parsePdf(pdfTestFile('скан.pdf'));
+
+    const images = pdfModule.getPdfPageImages();
+    assert.ok(images && images.length === 1, 'страница скана не прикрепилась');
+    assert.equal(decodes, 0,
+      'отрендеренный canvas не должен декодироваться обратно как PNG');
+    assert.equal(encodes.length, 1,
+      'ожидалось одно кодирование кадра, а не PNG + лестница');
+    assert.equal(encodes[0].type, 'image/webp', 'первый шаг лестницы — WebP');
+  });
+});

@@ -7,8 +7,7 @@
 // EXIF-поворот решается createImageBitmap('from-image'); старые Safari опцию
 // не знают — повтор без неё (там bitmap-декодер разворачивает сам).
 
-// Экспортируется: кроме лестницы ниже, фолбэк PDF-сканов (assistant-pdf.js)
-// кодирует им промежуточный PNG-кадр отрендеренной страницы.
+// Экспортируется: им пользуется лестница ниже (encodeCanvasBlob/compressImage).
 export function canvasToBlob(canvas, type, quality) {
   return new Promise(function (resolve) {
     canvas.toBlob(resolve, type, quality);
@@ -62,6 +61,37 @@ async function decodeImageSource(file) {
   }
 }
 
+// Кодирует готовый canvas по лестнице WebP → JPEG до потолка размера, с PNG
+// как последним шансом. Отдельная точка входа для кадров, которые уже
+// отрисованы в нужном размере (страница PDF-скана): им не нужно сначала
+// кодировать кадр в PNG, декодировать обратно и только потом сжимать
+// (аудит №72). compressImage навешивает на результат фолбэк исходным файлом.
+export async function encodeCanvasBlob(canvas, opts) {
+  const options = opts || {};
+  const maxBytes = options.maxBytes || 800 * 1024;
+  const attempts = options.attempts || IMAGE_LADDER_DEFAULT;
+
+  let blob = null;
+  for (let i = 0; i < attempts.length; i++) {
+    const a = attempts[i];
+    const candidate = await canvasToBlob(canvas, a.type, a.quality);
+    if (!candidate) continue;
+    blob = candidate;
+    // Влез в потолок — хватит. Фактический тип не проверяем: Safari без
+    // кодировщика WebP молча отдаёт PNG (проверка типа нужна была, чтобы
+    // решить, спускаться ли дальше), но если такой кадр ВЛЕЗАЕТ в maxBytes,
+    // он и есть результат — спуск в JPEG нужен только при промахе по размеру.
+    // Раньше влезающий кандидат отбрасывался по типу, и код возвращал
+    // последний шаг лестницы — Blob БОЛЬШЕ потолка при готовом меньшем.
+    if (candidate.size <= maxBytes) break;
+  }
+  if (!blob) {
+    console.warn('encodeCanvasBlob: все форматы лестницы не закодировались — пробую PNG');
+    blob = await canvasToBlob(canvas, 'image/png');
+  }
+  return blob;
+}
+
 // File → { blob, width, height } под потолки из opts:
 //   maxSide  — потолок длинной стороны в пикселях (апскейл не делается);
 //   maxBytes — потолок размера Blob;
@@ -101,24 +131,10 @@ export async function compressImage(file, opts) {
     if (source.objectUrl) URL.revokeObjectURL(source.objectUrl);
   }
 
-  let blob = null;
-  for (let i = 0; i < attempts.length; i++) {
-    const a = attempts[i];
-    const candidate = await canvasToBlob(canvas, a.type, a.quality);
-    if (!candidate) continue;
-    blob = candidate;
-    // Влез в потолок — хватит. Фактический тип не проверяем: Safari без
-    // кодировщика WebP молча отдаёт PNG (проверка типа нужна была, чтобы
-    // решить, спускаться ли дальше), но если такой кадр ВЛЕЗАЕТ в maxBytes,
-    // он и есть результат — спуск в JPEG нужен только при промахе по размеру.
-    // Раньше влезающий кандидат отбрасывался по типу, и код возвращал
-    // последний шаг лестницы — Blob БОЛЬШЕ потолка при готовом меньшем.
-    if (candidate.size <= maxBytes) break;
-  }
-  if (!blob) {
-    console.warn('compressImage: все форматы лестницы не закодировались — пробую PNG');
-    blob = await canvasToBlob(canvas, 'image/png');
-  }
+  let blob = await encodeCanvasBlob(canvas, {
+    maxBytes: maxBytes,
+    attempts: attempts,
+  });
   if (!blob && file.size <= ORIGINAL_FILE_MAX_BYTES) {
     console.warn('compressImage: canvas не закодировался — отдаю исходник ('
       + file.type + ', ' + file.size + ' Б) без сжатия');
