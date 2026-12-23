@@ -1294,6 +1294,7 @@ let calFields = {};          // код поля → узел, чтобы фок�
 let calHours = null;         // введённые часы: «весь день» → «часы» вернёт их
 let calMonthCursor = null;   // первое число месяца в сетке дней
 let calHadStartDate = false; // лист открыт для ЗАПИСАННОЙ задачи: прошедшие дни ей разрешены
+let calLive = null;          // опорные узлы листа для точечного обновления значений
 
 const WEEKDAYS = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
 
@@ -1420,6 +1421,35 @@ function calMarkField(node, code) {
   return node;
 }
 
+// className строкой проверяем без classList: так одинаково работает и в
+// браузере, и в fake DOM тестов, где classList есть не у каждого узла.
+function calHasClass(node, name) {
+  return (' ' + String((node && node.className) || '') + ' ').indexOf(' ' + name + ' ') >= 0;
+}
+
+// Ключ фокуса: по нему redrawDateSheet находит тот же контрол в новом дереве.
+// Без этого каждое действие (быстрая дата, месяц, режим, «Очистить») снимало
+// сфокусированную кнопку вместе со старым DOM, и фокус уходил в body (№57).
+function calFocusKey(node) {
+  if (!node) return null;
+  if (calHasClass(node, 'matrix-sheet-x')) return 'close';
+  if (calHasClass(node, 'matrix-date-ready')) return 'ready';
+  if (calHasClass(node, 'matrix-chip')) return 'chip:' + (node.textContent || '');
+  if (calHasClass(node, 'matrix-cal-nav')) {
+    return calHasClass(node, 'is-next') ? 'cal-next' : 'cal-prev';
+  }
+  if (calHasClass(node, 'matrix-cal-day')) return 'day:' + node.getAttribute('aria-label');
+  if (calHasClass(node, 'matrix-schedule-endpoint')) return 'endpoint:' + node.dataset.endpoint;
+  if (calHasClass(node, 'matrix-schedule-time')) return 'time:' + node.dataset.endpoint;
+  if (calHasClass(node, 'matrix-all-day-input')) return 'all-day';
+  if (calHasClass(node, 'matrix-mode-btn')) return 'mode:' + node.dataset.mode;
+  if (calHasClass(node, 'matrix-reminder-drop')) return 'reminder-drop:' + node.dataset.reminderId;
+  if (calHasClass(node, 'matrix-reminder-row')) return 'reminders';
+  if (calHasClass(node, 'matrix-repeat-row')) return 'repeat';
+  if (calHasClass(node, 'matrix-clear')) return 'clear';
+  return null;
+}
+
 function calDateText(isoDate) {
   if (!isoDate) return 'не выбрано';
   const parsed = parseISODate(isoDate);
@@ -1543,15 +1573,21 @@ function closeDateSheet() {
   calIssues = [];
   calFields = {};
   calHadStartDate = false;
+  calLive = null;
   refreshComposer();
 }
 
 function redrawDateSheet() {
   const layer = overlayById('date');
   if (!layer || !calendarDraft) return;
+  const panel = layer.panel;
+  const active = document.activeElement;
+  const focusKey = active && panel.contains && panel.contains(active)
+    ? calFocusKey(active)
+    : null;
   calIssues = validateSchedule(calendarDraft).issues;
   calFields = {};
-  const panel = layer.panel;
+  calLive = { duration: null, error: null, notice: null, endpoints: {}, reminders: null };
   panel.textContent = '';
 
 
@@ -1591,6 +1627,20 @@ function redrawDateSheet() {
   panel.appendChild(clear);
 
   panel.appendChild(el('p', 'matrix-schedule-note', CAL_DEVICE_NOTE));
+
+  // Полная перерисовка заменяет узлы, поэтому возвращаем фокус на тот же
+  // контрол в новом дереве: иначе на каждом действии листа он терялся (№57).
+  if (focusKey) {
+    const nodes = panel.querySelectorAll(FOCUSABLE_SELECTOR);
+    let target = null;
+    for (let i = 0; i < nodes.length; i++) {
+      if (calFocusKey(nodes[i]) === focusKey) { target = nodes[i]; break; }
+    }
+    if (!target && focusKey.indexOf('reminder-drop:') === 0) {
+      target = calFields.reminders || null;
+    }
+    focusNode(target);
+  }
 }
 
 function calChipsRow() {
@@ -1694,7 +1744,9 @@ function calEndpointRow(which) {
     + calEndpointText(which));
   pill.appendChild(el('span', 'matrix-schedule-endpoint-label',
     which === 'start' ? 'Начать' : 'Закончить'));
-  pill.appendChild(el('span', 'matrix-schedule-endpoint-date', calEndpointText(which)));
+  const dateText = el('span', 'matrix-schedule-endpoint-date', calEndpointText(which));
+  pill.appendChild(dateText);
+  if (calLive) calLive.endpoints[which] = { pill, text: dateText };
   pill.addEventListener('click', () => {
     calEndpoint = which;
     redrawDateSheet();
@@ -1719,11 +1771,12 @@ function calTimeInput(which) {
   input.setAttribute('aria-label', which === 'start' ? 'Время начала' : 'Время окончания');
   const code = which === 'start' ? 'startTime' : 'endTime';
   input.addEventListener('input', () => {
-    const wasFocused = document.activeElement === input;
     calendarDraft[which === 'start' ? 'startTime' : 'endTime']
       = /^[0-2]\d:[0-5]\d$/.test(String(input.value)) ? input.value : null;
-    redrawDateSheet();
-    if (wasFocused) focusNode(calFields[code]);
+    // Ввод времени не пересобирает лист (№58): поле обязано остаться тем же
+    // узлом, сохранить фокус и недобранные сегменты, а зависимые значения
+    // (длительность, ошибки, подписи границ, напоминания) меняются на месте.
+    syncDateSheetDerived();
   });
   calMarkField(input, code);
   return input;
@@ -1759,15 +1812,19 @@ function calModeRow() {
   return row;
 }
 
-function calDurationRow() {
-  const row = el('div', 'matrix-schedule-row matrix-duration-row');
-  row.appendChild(el('span', 'matrix-duration-label', 'Длительность'));
-  const value = el('span', 'matrix-duration');
+function calDurationText() {
   const duration = scheduleDuration(calendarDraft);
   const extra = duration.kind === 'timed' && duration.days > 1
     ? ' (' + duration.days + ' ' + pluralDays(duration.days) + ')'
     : '';
-  value.textContent = duration.label ? duration.label + extra : '—';
+  return duration.label ? duration.label + extra : '—';
+}
+
+function calDurationRow() {
+  const row = el('div', 'matrix-schedule-row matrix-duration-row');
+  row.appendChild(el('span', 'matrix-duration-label', 'Длительность'));
+  const value = el('span', 'matrix-duration', calDurationText());
+  if (calLive) calLive.duration = value;
   row.appendChild(value);
   return row;
 }
@@ -1781,6 +1838,7 @@ function calErrorRow() {
   // правит именно это поле, а не получает отказ постфактум.
   box.textContent = calIssues.map(issue => issue.message).join('; ');
   if (!calIssues.length) box.hidden = true;
+  if (calLive) calLive.error = box;
   return box;
 }
 
@@ -1790,11 +1848,44 @@ function calNoticeRow() {
   box.setAttribute('aria-live', 'polite');
   box.textContent = calNotice;
   if (!calNotice) box.hidden = true;
+  if (calLive) calLive.notice = box;
   return box;
+}
+
+// Точечное обновление зависимых значений листа на тех же узлах (№58).
+function syncDateSheetDerived() {
+  if (!calendarDraft || !calLive) return;
+  calIssues = validateSchedule(calendarDraft).issues;
+  for (const code of Object.keys(calFields)) calMarkField(calFields[code], code);
+  if (calLive.error) {
+    calLive.error.textContent = calIssues.map(issue => issue.message).join('; ');
+    calLive.error.hidden = !calIssues.length;
+  }
+  if (calLive.duration) calLive.duration.textContent = calDurationText();
+  if (calLive.notice) {
+    calLive.notice.textContent = calNotice;
+    calLive.notice.hidden = !calNotice;
+  }
+  for (const which of ['start', 'end']) {
+    const ref = calLive.endpoints[which];
+    if (!ref) continue;
+    const text = calEndpointText(which);
+    ref.text.textContent = text;
+    ref.pill.setAttribute('aria-label',
+      (which === 'start' ? 'Начать: ' : 'Закончить: ') + text);
+  }
+  if (calLive.reminders) fillReminderBlock(calLive.reminders);
 }
 
 function calReminderBlock() {
   const block = el('div', 'matrix-schedule-field is-reminder');
+  if (calLive) calLive.reminders = block;
+  fillReminderBlock(block);
+  return block;
+}
+
+function fillReminderBlock(block) {
+  block.textContent = '';
   const row = el('button', 'matrix-schedule-row matrix-reminder-row');
   row.type = 'button';
   row.setAttribute('aria-label', 'Время для напоминания');
@@ -1827,6 +1918,7 @@ function calReminderBlock() {
         calendarDraft.reminders = calendarDraft.reminders.filter(r => r.id !== reminder.id);
         calNotice = '';
         redrawDateSheet();
+        focusNode(calFields.reminders);
       });
       chip.appendChild(drop);
       block.appendChild(chip);
@@ -2090,6 +2182,9 @@ function calPickReminder(choice) {
     calNotice = '';
   }
   redrawDateSheet();
+  // Выбор сделан в дочернем слое, который сейчас снят: возвращаем фокус на
+  // строку-открывашку в живом листе, а не оставляем его в снятом дереве (№57).
+  focusNode(calFields.reminders);
 }
 
 // Абсолютное напоминание живёт своими датой и временем: интервал за ним не
@@ -2123,6 +2218,7 @@ function calOpenAbsolute() {
       calNotice = 'Дата и время не образуют существующий момент: ' + probe.code;
       removeOverlay('reminder-abs');
       redrawDateSheet();
+      focusNode(calFields.reminders);
       return;
     }
     calendarDraft.reminders = calendarDraft.reminders
@@ -2135,6 +2231,7 @@ function calOpenAbsolute() {
     }
     removeOverlay('reminder-abs');
     redrawDateSheet();
+    focusNode(calFields.reminders);
   });
   panel.appendChild(add);
   pushOverlay({
@@ -2263,6 +2360,7 @@ function calOpenRepeat() {
       calRepeatEdit = null;
       removeOverlay('repeat');
       redrawDateSheet();
+      focusNode(calFields.repeat);
     });
     panel.appendChild(btn);
   }
@@ -2521,6 +2619,7 @@ function calOpenRepeat() {
     calRepeatEdit = null;
     removeOverlay('repeat');
     redrawDateSheet();
+    focusNode(calFields.repeat);
   });
   custom.appendChild(apply);
   controls.apply = apply;
@@ -2540,6 +2639,7 @@ function calOpenRepeat() {
       calRepeatEdit = null;
       removeOverlay('repeat');
       redrawDateSheet();
+      focusNode(calFields.repeat);
     },
   });
   if (calRepeatFocus && controls[calRepeatFocus]) focusNode(controls[calRepeatFocus]);

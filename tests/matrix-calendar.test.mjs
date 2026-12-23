@@ -253,12 +253,16 @@ function clickDay(dom, isoDate) {
     assert.equal(found.length, 0, 'день ' + isoDate + ' показан более одного раза');
     // курсор стоит на первом числе месяца: шагаем вперёд/назад по подписи
     const label = oneByClass(dom.host, 'matrix-cal-label').textContent;
+    const targetYear = Number(isoDate.slice(0, 4));
     const targetMonth = Number(isoDate.slice(5, 7));
+    const shownYear = yearFromLabel(label);
     const shownMonth = monthFromLabel(label);
     const next = findByClass(dom.host, 'matrix-cal-nav').filter(n => hasClass(n, 'is-next'))[0];
     const prev = findByClass(dom.host, 'matrix-cal-nav').filter(n => !hasClass(n, 'is-next'))[0];
-    if (shownMonth !== null && shownMonth < targetMonth) next.fire('click');
-    else if (shownMonth !== null && shownMonth > targetMonth) prev.fire('click');
+    if (shownYear !== null && shownMonth !== null && (targetYear - shownYear) * 12
+      + (targetMonth - shownMonth) > 0) next.fire('click');
+    else if (shownYear !== null && shownMonth !== null
+      && (targetYear - shownYear) * 12 + (targetMonth - shownMonth) < 0) prev.fire('click');
     else assert.fail('не удалось дойти до месяца ' + isoDate);
   }
   assert.fail('месяц ' + isoDate + ' не появился за 13 шагов навигации');
@@ -273,6 +277,13 @@ function monthFromLabel(label) {
     if (text.indexOf(RU_MONTHS[i]) === 0) return i + 1;
   }
   return null;
+}
+
+// Подпись месяца несёт и год: без него переход через декабрь (сегодня —
+// конец декабря, «через 9 дней» уже январь) уводил навигацию назад.
+function yearFromLabel(label) {
+  const found = String(label).match(/\d{4}/);
+  return found ? Number(found[0]) : null;
 }
 
 function endpointButton(dom, which) {
@@ -311,6 +322,13 @@ function draft(app) {
 
 function errorText(dom) {
   return oneByClass(dom.host, 'matrix-schedule-error').textContent;
+}
+
+// Узлы fake DOM ссылаются друг на друга через _parent/_doc, поэтому при
+// провале сравнения объектов assert пытался бы печатать весь граф. Для
+// идентичности — только булево сравнение, как в matrix-ui.test.mjs.
+function sameNode(actual, expected, message) {
+  assert.ok(actual === expected, message);
 }
 
 /* ========================================================================= */
@@ -1275,4 +1293,112 @@ test('Разметка: в режиме создания прошедшие дн
   assert.ok(days.length >= 28, 'сетка прошлого месяца отрисована в режиме правки');
   assert.equal(days.filter(n => hasClass(n, 'is-past')).length, 0,
     'в режиме правки прошедшие дни не блокируются');
+});
+
+/* ========================================================================= */
+/* Аудит 2026-12-16: №57 фокус листа и №58 ввод времени                       */
+/* ========================================================================= */
+
+test('№58 ввод времени обновляет длительность и ошибки без пересборки листа', (t) => {
+  const app = loadApp();
+  const dom = installMatrixDom(app);
+  openComposer(app, dom, 'q2');
+  const sheet = openCalendar(app, dom);
+  clickDay(dom, iso(1));
+  switchMode(dom, 'timed');
+
+  const start = timeInput(dom, 'start');
+  const end = timeInput(dom, 'end');
+  const dayCell = findByClass(sheet, 'matrix-cal-day')
+    .filter(n => n.getAttribute('aria-label') === iso(1))[0];
+  assert.ok(dayCell, 'выбранный день есть в сетке');
+  start.focus();
+  start.value = '09:30';
+  start.fire('input');
+
+  sameNode(timeInput(dom, 'start'), start, 'поле начала осталось тем же узлом');
+  sameNode(timeInput(dom, 'end'), end, 'поле окончания не пересоздано');
+  sameNode(dom.doc.activeElement, start, 'фокус остался в поле ввода');
+  assert.ok(findByClass(sheet, 'matrix-cal-day').indexOf(dayCell) >= 0,
+    'сетка дней не пересобиралась');
+  assert.match(oneByClass(dom.host, 'matrix-duration').textContent, /30 мин/,
+    'длительность пересчитана на месте');
+  const startPillText = () => findByClass(endpointButton(dom, 'start'),
+    'matrix-schedule-endpoint-date')[0].textContent;
+  assert.match(startPillText(), /09:30/, 'подпись границы показывает новое время');
+
+  start.value = '11:00';
+  start.fire('input');
+  assert.match(errorText(dom), /строго позже начала/,
+    'ошибка появилась без перерисовки');
+  assert.equal(end.getAttribute('aria-invalid'), 'true',
+    'поле окончания помечено aria-invalid');
+  assert.equal(start.getAttribute('aria-invalid'), null,
+    'корректное поле начала не помечено');
+  assert.match(startPillText(), /11:00/, 'подпись границы обновилась на 11:00');
+  sameNode(timeInput(dom, 'start'), start, 'поле не пересоздано и после ошибки');
+});
+
+test('№57 действия листа даты возвращают фокус на живой элемент', (t) => {
+  const app = loadApp();
+  const dom = installMatrixDom(app);
+  openComposer(app, dom, 'q2');
+  openCalendar(app, dom);
+  const panel = dateSheets(dom)[0];
+
+  const chip = findByClass(dom.host, 'matrix-chip')
+    .filter(c => c.textContent === 'Завтра')[0];
+  chip.focus();
+  chip.fire('click');
+  assert.ok(panel.contains(dom.doc.activeElement),
+    'фокус остался в листе после быстрой даты');
+  assert.ok(dom.doc.activeElement !== chip,
+    'старая кнопка снята — фокус на новом узле');
+  assert.ok(hasClass(dom.doc.activeElement, 'matrix-chip'));
+  assert.equal(dom.doc.activeElement.textContent, 'Завтра');
+
+  const next = findByClass(dom.host, 'matrix-cal-nav')
+    .filter(n => hasClass(n, 'is-next'))[0];
+  next.focus();
+  next.fire('click');
+  assert.ok(panel.contains(dom.doc.activeElement),
+    'фокус остался в листе после смены месяца');
+  assert.ok(hasClass(dom.doc.activeElement, 'matrix-cal-nav'));
+  assert.ok(hasClass(dom.doc.activeElement, 'is-next'));
+
+  const timed = findByData(dom.host, 'mode', 'timed')[0];
+  timed.focus();
+  timed.fire('click');
+  assert.ok(panel.contains(dom.doc.activeElement),
+    'фокус остался в листе после смены режима');
+  assert.equal(dom.doc.activeElement.dataset.mode, 'timed');
+
+  const clear = oneByClass(dom.host, 'matrix-clear');
+  clear.focus();
+  clear.fire('click');
+  assert.ok(panel.contains(dom.doc.activeElement),
+    'фокус остался в листе после «Очистить»');
+  assert.ok(hasClass(dom.doc.activeElement, 'matrix-clear'));
+});
+
+test('№57 выбор в слое напоминания возвращает фокус на строку листа', (t) => {
+  const app = loadApp();
+  const dom = installMatrixDom(app);
+  openComposer(app, dom, 'q2');
+  openCalendar(app, dom);
+  clickDay(dom, iso(0));
+
+  const row = oneByClass(dom.host, 'matrix-reminder-row');
+  row.focus();
+  row.fire('click');
+  const option = findByClass(dom.host, 'matrix-reminder-option')
+    .filter(c => c.dataset.offset === '1440')[0];
+  assert.ok(option, 'в меню есть «За 1 день»');
+  option.focus();
+  option.fire('click');
+
+  const freshRow = oneByClass(dom.host, 'matrix-reminder-row');
+  sameNode(dom.doc.activeElement, freshRow,
+    'фокус вернулся на живую строку напоминания, а не остался в снятом слое');
+  assert.ok(freshRow !== row, 'строка пересобрана вместе с листом');
 });
