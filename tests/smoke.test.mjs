@@ -319,6 +319,49 @@ test('кнопки ручной синхронизации гаснут на в�
   assert.equal(nodes['settings-sync-push'].disabled, false, '«Отправить» возвращается в finally');
 });
 
+test('№85: отказ ручной отправки показывает тост и возвращает кнопку', async () => {
+  const app = loadApp();
+  const nodes = { 'settings-sync-push': trapButton() };
+  app.sandbox.document.getElementById = (id) => nodes[id] || null;
+  app.sandbox.document.querySelectorAll = () => [];
+  app.sandbox.syncToCloud = () => Promise.reject(new Error('сеть недоступна'));
+  app.sandbox.showSyncStatus = () => {};
+  const toasts = [];
+  app.sandbox.showErrorToast = (message) => toasts.push(message);
+
+  app.context.bindEvents();
+  nodes['settings-sync-push'].handlers.click();
+  assert.equal(nodes['settings-sync-push'].disabled, true, 'кнопка гаснет до ответа');
+
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+
+  assert.deepEqual(toasts, ['Не отправлено: нет связи с сервером'],
+    'отклонённый промис отправки обязан показать ошибку, а не молчать');
+  assert.equal(nodes['settings-sync-push'].disabled, false,
+    'после отклонённого промиса кнопка обязана вернуться');
+});
+
+test('№85: синхронный бросок syncToCloud не роняет обработчик и не гасит кнопку', async () => {
+  const app = loadApp();
+  const nodes = { 'settings-sync-push': trapButton() };
+  app.sandbox.document.getElementById = (id) => nodes[id] || null;
+  app.sandbox.document.querySelectorAll = () => [];
+  app.sandbox.syncToCloud = () => { throw new Error('сбой запуска обмена'); };
+  app.sandbox.showSyncStatus = () => {};
+  const toasts = [];
+  app.sandbox.showErrorToast = (message) => toasts.push(message);
+
+  app.context.bindEvents();
+  assert.doesNotThrow(() => nodes['settings-sync-push'].handlers.click(),
+    'синхронный бросок syncToCloud улетел из обработчика');
+
+  await new Promise(setImmediate);
+  assert.deepEqual(toasts, ['Не отправлено: нет связи с сервером']);
+  assert.equal(nodes['settings-sync-push'].disabled, false,
+    'кнопка осталась погашенной после синхронного сбоя');
+});
+
 test('геолокация: prayer-geo/prayer-refresh гаснут на время определения', () => {
   const app = loadApp();
   const nodes = {};

@@ -53,23 +53,34 @@ export function bindSyncDataEvents(ctx) {
   }
   // Ручная отправка. syncToCloud разрешается Response при успешном PUT и
   // undefined при сетевом сбое: «Отправлено» без ответа сервера — ложь,
-  // поэтому сбой виден как error-тост, а не как ложная удача
+  // поэтому сбой виден как error-тост, а не как ложная удача. Обещание может
+  // и отклониться (и syncToCloud — бросить синхронно): без catch отказ
+  // оставлял кнопку погашенной и всплывал необработанным отказом (аудит №85)
+  function syncPushFailed() {
+    if (deniedStatus) {
+      showSyncStatus('Не отправлено: доступ запрещён (' + deniedStatus +
+        '), нужен вход владельца');
+      renderOwnerSettings();
+      return;
+    }
+    showErrorToast('Не отправлено: нет связи с сервером');
+  }
   const syncPush = document.getElementById('settings-sync-push');
   if (syncPush) {
     syncPush.addEventListener('click', function () {
       syncPush.disabled = true;
-      syncToCloud().then(function (result) {
+      // Вызов в микрозадаче превращает и синхронный бросок syncToCloud, и
+      // отказ промиса в один путь catch; finally возвращает кнопку всегда
+      Promise.resolve().then(function () {
+        return syncToCloud();
+      }).then(function (result) {
         if (result && result.ok) {
           showSyncStatus('Отправлено');
           return;
         }
-        if (deniedStatus) {
-          showSyncStatus('Не отправлено: доступ запрещён (' + deniedStatus +
-            '), нужен вход владельца');
-          renderOwnerSettings();
-          return;
-        }
-        showErrorToast('Не отправлено: нет связи с сервером');
+        syncPushFailed();
+      }).catch(function () {
+        syncPushFailed();
       }).finally(function () {
         syncPush.disabled = false;
       });
