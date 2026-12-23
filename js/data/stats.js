@@ -28,7 +28,13 @@ export const STATS_ALL_DAYS = 365;
 // версии, где период был один: переносится на все шесть категорий, и первая
 // же правка периода кладёт в ключ объект
 export function readStatsPeriods() {
-  const raw = localStorage.getItem(STATS_PERIOD_KEY);
+  let raw;
+  try {
+    raw = localStorage.getItem(STATS_PERIOD_KEY);
+  } catch (err) {
+    // Хранилище недоступно (SecurityError): как отсутствие ключа (аудит №83)
+    return {};
+  }
   if (!raw) return {};
 
   if (STATS_PERIODS.indexOf(raw) !== -1) {

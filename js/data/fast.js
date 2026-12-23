@@ -42,7 +42,13 @@ export function validFastHistory(history) {
 // обязаны выглядеть по-разному — иначе стартовая форма молча заменяет
 // неразобранный счётчик чистым значением.
 export function hasFastKey() {
-  return localStorage.getItem(FAST_KEY) !== null;
+  try {
+    return localStorage.getItem(FAST_KEY) !== null;
+  } catch (e) {
+    // Хранилище недоступно (SecurityError): ключа для нас нет — обычный
+    // первый запуск, а не ложное предупреждение о битом счётчике (аудит №83)
+    return false;
+  }
 }
 // Чтение с проверкой. null — единственный признак первого запуска: нет ключа,
 // битый JSON, не объект, остаток не число или отрицательный, история не массив.

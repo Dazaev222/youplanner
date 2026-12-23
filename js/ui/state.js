@@ -37,13 +37,24 @@ export function isMobileView() {
   return window.matchMedia('(max-width: ' + MOBILE_MAX_WIDTH_PX + 'px)').matches;
 }
 
+function readMainView() {
+  // Недоступное хранилище (SecurityError на getItem в приватном режиме или
+  // по политике) — это отсутствие выбора: 'day', а не падение загрузки
+  // всего приложения на верхнем уровне модуля (аудит №119)
+  try {
+    return localStorage.getItem('youplanner.mainView') || 'day';
+  } catch (e) {
+    return 'day';
+  }
+}
+
 // Переключаемые значения, общие для нескольких модулей интерфейса.
 // Объект — по той же причине, что appState: перекрёстные модули меняют
 // свойства, переприсваивать импортированный let нельзя.
 export const ui = {
   // Режим главного экрана на телефоне: 'day' — карточки за сегодня,
   // 'week' — таблица недели. Выбор переживает перезапуск.
-  mainView: localStorage.getItem('youplanner.mainView') || 'day',
+  mainView: readMainView(),
   // Типы дня в просмотре и редакторе расписания — отдельные значения,
   // чтобы выбор в одном не перескакивал в другом
   scheduleType: 'weekday',

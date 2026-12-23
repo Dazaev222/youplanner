@@ -9,7 +9,7 @@
 import vm from 'node:vm';
 import { getAppJs } from './sources.mjs';
 
-export function loadApp({ fetchImpl } = {}) {
+export function loadApp({ fetchImpl, beforeLoad } = {}) {
   const storage = new Map();
 
   // Слушатели window, собранные из приложения (sync.js 'online', app.js
@@ -93,6 +93,9 @@ export function loadApp({ fetchImpl } = {}) {
     clearInterval,
   };
   sandbox.window.window = sandbox.window;
+  // Хук для тестов, которым нужно состояние окружения ДО загрузки модулей
+  // (например, недоступное хранилище на этапе чтения верхнего уровня).
+  if (typeof beforeLoad === 'function') beforeLoad(sandbox);
 
   const context = vm.createContext(sandbox);
   vm.runInContext(getAppJs(), context, { filename: 'youplanner-app.js' });
