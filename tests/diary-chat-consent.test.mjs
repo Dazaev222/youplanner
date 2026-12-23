@@ -176,15 +176,18 @@ function setup(options = {}) {
   return { app, ctx, root, error: err, summary, calls };
 }
 
-async function flush() {
-  await new Promise((resolve) => setTimeout(resolve, 0));
+async function waitFor(predicate, description, timeoutMs = 10000) {
+  const deadline = Date.now() + timeoutMs;
+  while (!predicate()) {
+    if (Date.now() >= deadline) throw new Error(`не дождались: ${description}`);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
 }
 
 test('клик по «Общий анализ в чате»: сводка построена, согласие не предустановлено, запроса нет', async () => {
   const { root, summary, calls } = setup();
   summary.listeners.click[0]({ preventDefault() {} });
-  await flush();
-  await flush();
+  await waitFor(() => findCheckbox(root), 'сводка согласия показана');
 
   const text = allText(root);
   assert.ok(text.includes('модель') || text.includes('Модель'), 'модель в сводке');
@@ -200,13 +203,12 @@ test('клик по «Общий анализ в чате»: сводка пос
 test('отмена: ничего не отправляется и сводка убирается', async () => {
   const { root, summary, calls } = setup();
   summary.listeners.click[0]({ preventDefault() {} });
-  await flush();
-  await flush();
+  await waitFor(() => findButton(root, 'Отмена'), 'кнопка отмены показана');
 
   const cancel = findButton(root, 'Отмена');
   assert.ok(cancel, 'кнопка отмены показана');
   cancel.listeners.click[0]({ preventDefault() {} });
-  await flush();
+  await waitFor(() => !findCheckbox(root), 'сводка и согласие убраны');
 
   assert.equal(calls.submitted, 0);
   assert.equal(findCheckbox(root), null, 'сводка и согласие убраны');
@@ -215,13 +217,12 @@ test('отмена: ничего не отправляется и сводка �
 test('подтверждение без отметки согласия: ошибка, запроса нет', async () => {
   const { root, summary, error, calls } = setup();
   summary.listeners.click[0]({ preventDefault() {} });
-  await flush();
-  await flush();
+  await waitFor(() => findCheckbox(root), 'сводка согласия показана');
 
   const confirm = findButton(root, 'Передать и проанализировать');
   assert.ok(confirm, 'кнопка передачи показана');
   confirm.listeners.click[0]({ preventDefault() {} });
-  await flush();
+  await waitFor(() => error.textContent.length > 0 && !confirm.disabled, 'пояснение о необходимости согласия');
 
   assert.ok(error.textContent.length > 0, 'нужно пояснение');
   assert.equal(calls.submitted, 0);
@@ -230,15 +231,14 @@ test('подтверждение без отметки согласия: оши�
 test('подтверждение с согласием: один вызов onSubmitDiaryAnalysis с датасетом', async () => {
   const { root, summary, error, calls } = setup();
   summary.listeners.click[0]({ preventDefault() {} });
-  await flush();
-  await flush();
+  await waitFor(() => findCheckbox(root), 'сводка согласия показана');
 
   const checkbox = findCheckbox(root);
   checkbox.checked = true;
   const confirm = findButton(root, 'Передать и проанализировать');
+  assert.ok(confirm, 'кнопка передачи показана');
   confirm.listeners.click[0]({ preventDefault() {} });
-  await flush();
-  await flush();
+  await waitFor(() => (calls.submitted > 0 && !confirm.disabled) || error.textContent.length > 0, 'отправка датасета');
 
   assert.equal(error.textContent.includes('Подтвердите'), false, error.textContent);
   assert.equal(calls.submitted, 1);
@@ -250,13 +250,13 @@ test('подтверждение с согласием: один вызов onSu
 test('снимок изменился: согласие инвалидировано, запроса нет', async () => {
   const { root, summary, error, calls } = setup({ fingerprint: 'sha256:другой' });
   summary.listeners.click[0]({ preventDefault() {} });
-  await flush();
-  await flush();
+  await waitFor(() => findCheckbox(root), 'сводка согласия показана');
 
   findCheckbox(root).checked = true;
-  findButton(root, 'Передать и проанализировать').listeners.click[0]({ preventDefault() {} });
-  await flush();
-  await flush();
+  const confirm = findButton(root, 'Передать и проанализировать');
+  assert.ok(confirm, 'кнопка передачи показана');
+  confirm.listeners.click[0]({ preventDefault() {} });
+  await waitFor(() => error.textContent.length > 0 && !confirm.disabled, 'сообщение об изменении истории');
 
   assert.equal(calls.submitted, 0, 'устаревший снимок не отправляется');
   assert.ok(error.textContent.includes('изменил'), 'причина повторного согласия показана: '
@@ -268,13 +268,13 @@ test('ошибка отправки: согласие сброшено, повт
     submitResult: { ok: false, error: { code: 'PROVIDER_UNAVAILABLE', message: 'сбой сервиса' } },
   });
   summary.listeners.click[0]({ preventDefault() {} });
-  await flush();
-  await flush();
+  await waitFor(() => findCheckbox(root), 'сводка согласия показана');
 
   findCheckbox(root).checked = true;
-  findButton(root, 'Передать и проанализировать').listeners.click[0]({ preventDefault() {} });
-  await flush();
-  await flush();
+  const confirm = findButton(root, 'Передать и проанализировать');
+  assert.ok(confirm, 'кнопка передачи показана');
+  confirm.listeners.click[0]({ preventDefault() {} });
+  await waitFor(() => error.textContent.length > 0 && !confirm.disabled, 'ошибка отправки');
 
   assert.equal(calls.submitted, 1);
   assert.ok(error.textContent.includes('сбой сервиса'), 'ошибка видна: ' + error.textContent);
@@ -282,8 +282,7 @@ test('ошибка отправки: согласие сброшено, повт
   const checkbox = findCheckbox(root);
   if (checkbox) assert.equal(checkbox.checked, false, 'согласие одноразовое — сброшено');
   findButton(root, 'Передать и проанализировать').listeners.click[0]({ preventDefault() {} });
-  await flush();
-  await flush();
+  await waitFor(() => error.textContent.includes('Подтвердите') && !confirm.disabled, 'требование нового согласия');
 
   assert.equal(calls.submitted, 1, 'повтор без нового согласия не отправляет');
   assert.ok(error.textContent.includes('Подтвердите'), 'требуется новое согласие');
@@ -294,13 +293,13 @@ test('ключ не настроен: PROVIDER_KEY_MISSING открывает п
     submitResult: { ok: false, error: { code: 'PROVIDER_KEY_MISSING', message: 'Ключ ИИ не настроен' } },
   });
   summary.listeners.click[0]({ preventDefault() {} });
-  await flush();
-  await flush();
+  await waitFor(() => findCheckbox(root), 'сводка согласия показана');
 
   findCheckbox(root).checked = true;
-  findButton(root, 'Передать и проанализировать').listeners.click[0]({ preventDefault() {} });
-  await flush();
-  await flush();
+  const confirm = findButton(root, 'Передать и проанализировать');
+  assert.ok(confirm, 'кнопка передачи показана');
+  confirm.listeners.click[0]({ preventDefault() {} });
+  await waitFor(() => calls.submitted > 0 && error.textContent.length > 0 && !confirm.disabled, 'подсказка о ключе');
 
   assert.equal(calls.submitted, 1);
   assert.ok(error.textContent.includes('Ключ'), 'подсказка про ключ: ' + error.textContent);
