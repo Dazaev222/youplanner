@@ -23,7 +23,6 @@ const ACTIVE = [
   'документация/контракты/ПОДРОБНАЯ-СПЕЦИФИКАЦИЯ.md',
   'документация/контракты/ДНЕВНИК-ДАННЫЕ.md',
   'документация/контракты/ДНЕВНИК-ИНТЕРФЕЙС.md',
-  'документация/контракты/ИНТЕГРАЦИЯ-HARNESS.md',
 ];
 
 const ARCHIVED = [
@@ -33,6 +32,8 @@ const ARCHIVED = [
   'документация/архив/ТЗ-HARNESS-V2-2026-11-13.md',
   'документация/архив/КОНТРАКТ-HARNESS-0.5-2026-11-14.md',
   'документация/архив/ОТЧЁТ-HARNESS-2026-11-14.md',
+  'документация/архив/ИНТЕГРАЦИЯ-HARNESS.md',
+  'документация/архив/ADR-2026-11-08-HARNESS.md',
 ];
 
 const MIGRATIONS = [
@@ -47,8 +48,10 @@ const MIGRATIONS = [
   ['docs/tz/HARNESS_V2.md', 'документация/архив/ТЗ-HARNESS-V2-2026-11-13.md'],
   ['docs/tz/HARNESS_CONTRACT.md', 'документация/архив/КОНТРАКТ-HARNESS-0.5-2026-11-14.md'],
   ['docs/tz/HARNESS_MODE_CHANGE_2026-11-14.md', 'документация/архив/ОТЧЁТ-HARNESS-2026-11-14.md'],
-  ['docs/ADR-hybrid-harness-architecture.md', 'документация/решения/ADR-2026-11-08-HARNESS.md'],
+  ['docs/ADR-hybrid-harness-architecture.md', 'документация/архив/ADR-2026-11-08-HARNESS.md'],
   ['docs/ADR-2026-11-08-applyCloudData-descriptors.md', 'документация/решения/ADR-2026-11-08-APPLY-CLOUD-DATA.md'],
+  ['документация/контракты/ИНТЕГРАЦИЯ-HARNESS.md', 'документация/архив/ИНТЕГРАЦИЯ-HARNESS.md'],
+  ['документация/решения/ADR-2026-11-08-HARNESS.md', 'документация/архив/ADR-2026-11-08-HARNESS.md'],
 ];
 
 const REMOVED = [
@@ -155,11 +158,4 @@ test('все локальные Markdown-ссылки действующих д�
     }
   }
   assert.deepEqual(broken, [], `битые локальные ссылки:\n${broken.join('\n')}`);
-});
-
-test('общий Harness-контракт разрешается через канонический источник Bridge', () => {
-  const contract = '../../telegram-bridge/документация/контракты/HARNESS-FIREBASE.md';
-  assert.ok(existsSync(resolve(docsDir, contract)), 'нет канонического контракта Bridge');
-  assert.ok(read('документация/контракты/ИНТЕГРАЦИЯ-HARNESS.md').includes(contract),
-    'интеграционный документ не ссылается на владельца контракта');
 });
