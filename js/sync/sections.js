@@ -48,7 +48,7 @@ import { PRAYER_KEY } from '../data/prayer.js';
 import { QAZA_LOG_KEY, QAZA_LOG_VERSION, QAZA_STORAGE_KEY, validQazaLogEntries } from '../data/qaza.js';
 import { SLEEP_KEY, validSleepHistory } from '../data/sleep.js';
 import { STORAGE_KEYS } from '../data/storage.js';
-import { mergeTombstonesById, validCloudArchive, validCloudFast, validCloudHabits, validCloudPrayer, validCloudQaza, validCloudQazaLog, validCloudRecords, validCloudSchedule, validCloudSleep, validCloudTombstones } from './core.js';
+import { mergeTombstonesById, sanitizeCloudHabits, sanitizeCloudRecords, validCloudArchive, validCloudFast, validCloudPrayer, validCloudQaza, validCloudQazaLog, validCloudSchedule, validCloudSleep, validCloudTombstones } from './core.js';
 
 // Перестройки перед записью. Чистые функции: значение приходит уже
 // провалидированным, хранилище не трогают. Функции-декларации, как в
@@ -104,10 +104,13 @@ export const CLOUD_SECTIONS = [
   // Привычки: без конверта; пустой раздел сервера не затирает непустой
   // локальный. Гонка — mergeHabitsById с tombstones-контекстом; путь снимка
   // не привозит привычку с локальным надгробием (Б-1, часть 2).
+  // №44: sanitizeCloudHabits вместо validCloudHabits — фильтруем битые элементы,
+  // сохраняем валидные; если все элемент отфильтрован → null (пусто), но не
+  // отвергаем весь раздел целиком.
   {
     name: 'habits',
     key: STORAGE_KEYS.habits,
-    validate: validCloudHabits,
+    validate: sanitizeCloudHabits,  // было: validCloudHabits
     envelope: false,
     emptyWins: 'ifLocalEmpty',
     skipWhenPending: false,
@@ -118,10 +121,13 @@ export const CLOUD_SECTIONS = [
     writeTs: false,
   },
   // Записи: как привычки; после записи ключа кэш записей сбрасывается сразу.
+  // №44: sanitizeCloudRecords вместо validCloudRecords — фильтруем битые даты/дни,
+  // сохраняем валидные пары ключ→значение; возвращает {} для пустого или все
+  // невалидные случаи (не undefined/null чтобы не триггерить "нет данных").
   {
     name: 'records',
     key: STORAGE_KEYS.records,
-    validate: validCloudRecords,
+    validate: sanitizeCloudRecords,  // было: validCloudRecords
     envelope: false,
     emptyWins: 'ifLocalEmpty',
     skipWhenPending: false,

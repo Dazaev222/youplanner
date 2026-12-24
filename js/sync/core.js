@@ -183,6 +183,32 @@ export function validCloudHabits(habits) {
   }
   return true;
 }
+
+// №44: Sanitize cloud habits instead of rejecting entire section on any invalid entry.
+// Like tombstones validator but preserves valid items while dropping broken ones.
+// Returns clean array with only valid habits, never throws for structural issues.
+export function sanitizeCloudHabits(habits) {
+  if (!Array.isArray(habits)) return null;
+  const types = ['boolean', 'number', 'choice'];
+  const result = [];
+  
+  for (let i = 0; i < habits.length; i++) {
+    const habit = habits[i];
+    // Check basic structure first
+    if (!habit || typeof habit !== 'object' || Array.isArray(habit)) continue;
+    
+    // Validate required fields strictly
+    if (typeof habit.id !== 'string' || habit.id === '') continue;
+    if (typeof habit.name !== 'string' || habit.name.trim() === '') continue;
+    if (types.indexOf(habit.type) === -1) continue;
+    
+    // Entry passed all checks — keep it intact
+    result.push(habit);
+  }
+  
+  return result;
+}
+
 // Записи: объект, ключи — даты 'YYYY-MM-DD' (тот же формат, что validQazaLogDate),
 // значения — объекты записей за день
 export function validCloudRecords(records) {
@@ -194,6 +220,32 @@ export function validCloudRecords(records) {
     if (!day || typeof day !== 'object' || Array.isArray(day)) return false;
   }
   return true;
+}
+
+// №44: Sanitize cloud records instead of rejecting entire section on any invalid date key or day object.
+// Filters out broken keys and invalid day entries; keeps only valid date→value pairs.
+// Like sanitizeCloudHabits but works on record map structure.
+export function sanitizeCloudRecords(records) {
+  if (!records || typeof records !== 'object' || Array.isArray(records)) return null;
+  const result = {};
+  
+  const keys = Object.keys(records);
+  for (let i = 0; i < keys.length; i++) {
+    const dateKey = keys[i];
+    
+    // Validate date format matches YYYY-MM-DD like qaza logs
+    if (!validQazaLogDate(dateKey)) continue;
+    
+    const day = records[dateKey];
+    
+    // Validate day is an object (not null, not array, primitive values OK)
+    if (!day || typeof day !== 'object' || Array.isArray(day)) continue;
+    
+    // Both key and value are valid — include this entry
+    result[dateKey] = day;
+  }
+  
+  return result;
 }
 // Очередь каза: текущая версия схемы, курсор — целое в пределах очереди,
 // остаток — ровно пять ключей NAMAZ_ORDER с целыми неотрицательными
