@@ -2100,6 +2100,9 @@ function calSheetLayer(id, title, role) {
   backdrop.addEventListener('click', event => {
     if (event.target === backdrop) removeOverlay(id);
   });
+  // Вложенный слой ловит Tab так же, как остальные диалоги: без ловушки Tab
+  // уходил бы под затемнение в недоступный лист даты за спиной (аудит №59).
+  trapTab(panel);
   return { backdrop, panel };
 }
 
@@ -2240,6 +2243,9 @@ function calOpenAbsolute() {
     parent: 'reminder',
     node: layer.backdrop,
     panel,
+    // Как и остальные диалоги, слой забирает фокус на своё первое поле:
+    // иначе клавиатура и скринридер остаются на недоступном фоне (аудит №59).
+    focusTarget: date,
     onEscape: () => removeOverlay('reminder-abs'),
   });
 }

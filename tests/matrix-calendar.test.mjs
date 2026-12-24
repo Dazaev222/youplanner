@@ -1402,3 +1402,114 @@ test('№57 выбор в слое напоминания возвращает �
     'фокус вернулся на живую строку напоминания, а не остался в снятом слое');
   assert.ok(freshRow !== row, 'строка пересобрана вместе с листом');
 });
+
+/* ========================================================================= */
+/* №59 — вложенные слои календаря держат Tab внутри себя                      */
+/* ========================================================================= */
+// Аудит 2026-12-16, находка №59: вложенные листы (напоминание и повтор) без
+// focus trap — Tab уходил под затемнение в недоступный фон листа даты.
+// Проверяем контракт ловушки так же, как matrix-ui.test.mjs делает это для
+// композера (А5): Tab с последнего поля цикла в начало, Shift+Tab с первого —
+// в конец, обычная клавишу не двигает. Fake DOM поддерживает ровно те
+// селекторы, что использует FOCUSABLE_SELECTOR (см. комментарии выше), а сам
+// handler — настоящий production-код из matrix-view.js.
+
+test('№59 слой напоминания держит Tab внутри себя', (t) => {
+  const app = loadApp();
+  const dom = installMatrixDom(app);
+  openComposer(app, dom, 'q2');
+  openCalendar(app, dom);
+  clickDay(dom, iso(0));
+  // Минутные опережения видны только в timed-листе (ТЗ Б5), но для ловушки
+  // важно presence полей; all-day меню тоже содержит кнопки-опции.
+  switchMode(dom, 'timed');
+
+  oneByClass(dom.host, 'matrix-reminder-row').fire('click');
+  const panel = findByClass(dom.host, 'matrix-sheet')
+    .filter(n => hasClass(n, 'is-reminder'))[0];
+  assert.ok(panel, 'слой напоминания открылся');
+
+  const focusables = panel.querySelectorAll('button, textarea, input');
+  assert.ok(focusables.length >= 4,
+    'в слое есть по чему_tab-ить: найдено ' + focusables.length);
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+
+  dom.doc.activeElement = last;
+  panel.fire('keydown', { key: 'Tab', shiftKey: false, target: last });
+  sameNode(dom.doc.activeElement, first,
+    'Tab с последнего варианта возвращается к первому, а не уходит в фон');
+
+  dom.doc.activeElement = first;
+  panel.fire('keydown', { key: 'Tab', shiftKey: true, target: first });
+  sameNode(dom.doc.activeElement, last,
+    'Shift+Tab с первого варианта уходит в конец слоя');
+
+  dom.doc.activeElement = first;
+  panel.fire('keydown', { key: 'Enter', shiftKey: false, target: first });
+  sameNode(dom.doc.activeElement, first, 'обычная клавиша не двигает фокус');
+});
+
+test('№59 слой «Другое время» держит Tab внутри себя и получает фокус при открытии', (t) => {
+  const app = loadApp();
+  const dom = installMatrixDom(app);
+  openComposer(app, dom, 'q2');
+  openCalendar(app, dom);
+  clickDay(dom, iso(0));
+  switchMode(dom, 'timed');
+
+  oneByClass(dom.host, 'matrix-reminder-row').fire('click');
+  const abs = findByClass(dom.host, 'matrix-reminder-option')
+    .filter(c => c.dataset.offset === 'absolute')[0];
+  assert.ok(abs, 'в меню напоминания есть «Другое время…»');
+  abs.focus();
+  abs.fire('click');
+
+  const panel = findByClass(dom.host, 'matrix-sheet')
+    .filter(n => hasClass(n, 'is-reminder-abs'))[0];
+  assert.ok(panel, 'слой абсолютного времени открылся поверх списка');
+  sameNode(dom.doc.activeElement, panel.querySelectorAll('input')[0],
+    'диалог забирает фокус на своё первое поле, а не оставляет его на фоне');
+
+  const focusables = panel.querySelectorAll('button, textarea, input');
+  assert.equal(focusables.length, 3, 'в слое ровно дата, время и кнопка «Добавить»');
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+
+  dom.doc.activeElement = last;
+  panel.fire('keydown', { key: 'Tab', shiftKey: false, target: last });
+  sameNode(dom.doc.activeElement, first,
+    'Tab с «Добавить» возвращается к дате');
+
+  dom.doc.activeElement = first;
+  panel.fire('keydown', { key: 'Tab', shiftKey: true, target: first });
+  sameNode(dom.doc.activeElement, last, 'Shift+Tab с даты уходит на «Добавить»');
+});
+
+test('№59 слой повтора держит Tab внутри себя', (t) => {
+  const app = loadApp();
+  const dom = installMatrixDom(app);
+  openComposer(app, dom, 'q2');
+  openCalendar(app, dom);
+  clickDay(dom, iso(0));
+
+  oneByClass(dom.host, 'matrix-repeat-row').fire('click');
+  const panel = findByClass(dom.host, 'matrix-sheet')
+    .filter(n => hasClass(n, 'is-repeat'))[0];
+  assert.ok(panel, 'слой повтора открылся');
+
+  const focusables = panel.querySelectorAll('button, textarea, input');
+  assert.ok(focusables.length >= 4,
+    'в слое повтора есть по чему_tab-ить: найдено ' + focusables.length);
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+
+  dom.doc.activeElement = last;
+  panel.fire('keydown', { key: 'Tab', shiftKey: false, target: last });
+  sameNode(dom.doc.activeElement, first,
+    'Tab с последнего контрола слоя возвращается к первому');
+
+  dom.doc.activeElement = first;
+  panel.fire('keydown', { key: 'Tab', shiftKey: true, target: first });
+  sameNode(dom.doc.activeElement, last, 'Shift+Tab с первого уходит в конец');
+});
