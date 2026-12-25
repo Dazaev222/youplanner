@@ -93,9 +93,29 @@ export function createSyncQueue({ store, repository, clock = { now: () => Date.n
     });
   }
 
+  // №37: локальный дневник «что-то значит» — инициализация, события,
+  // триггеры, анализы, мутации или живая очередь. Пустой снимок журналом
+  // не считается: терять нечего и аномалии нет.
+  function hasLocalJournal(local) {
+    if (!local || typeof local !== 'object') return false;
+    if (local.initialization) return true;
+    if (local.events && Object.keys(local.events).length > 0) return true;
+    if (local.triggerCreations && Object.keys(local.triggerCreations).length > 0) return true;
+    if (local.analyses && Object.keys(local.analyses).length > 0) return true;
+    if (local.mutations && Object.keys(local.mutations).length > 0) return true;
+    if (Array.isArray(local.outbox) && local.outbox.length > 0) return true;
+    return false;
+  }
+
   async function mergeServerSnapshot(uid, journalId, server, local) {
     const records = [];
     const anomalies = [];
+
+    // №37: серверный журнал отсутствует, но локальные данные есть —
+    // прохода должен заявить REMOTE_MISSING, а не молча продолжить.
+    if (server.present === false && hasLocalJournal(local)) {
+      anomalies.push({ code: 'REMOTE_MISSING', kind: 'journal', id: journalId });
+    }
 
     if (server.initialization && !local.initialization) {
       records.push({ kind: 'initialization', id: journalId, payload: normalizeRecord(server.initialization) });
