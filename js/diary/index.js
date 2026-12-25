@@ -40,6 +40,10 @@ export function createDiaryService({
   const serviceJournalId = journalId || newId('journal', crypto);
   const serviceDeviceId = deviceId || newId('device', crypto);
 
+  // №92: In-memory buffer for paid drafts that failed IndexedDB persistence.
+  // Ensures user doesn't lose purchased analysis if quota/storage errors occur.
+  const pendingDrafts = new Map();
+
   const commands = createCommands({
     auth,
     repository,
@@ -133,6 +137,9 @@ export function createDiaryService({
   async function findAnalysis(uid, reference) {
     const wanted = reference && (reference.analysisId || reference.draftId);
     if (!wanted) return null;
+    // №92: Check in-memory pendingDrafts first (survives IDB failures).
+    const pending = pendingDrafts.get(`${uid}:${serviceJournalId}:${wanted}`);
+    if (pending) return pending;
     const drafts = await store.readAnalysisDrafts({ uid, journalId: serviceJournalId });
     const draft = drafts.find((item) => item && item.analysisId === wanted);
     if (draft) return draft;
@@ -228,7 +235,12 @@ export function createDiaryService({
         draftId: draft.analysisId,
         payload: draft,
       });
-      if (!saved.ok) return saved;
+      // №92: If IDB write failed but we have a paid draft, keep it in memory.
+      // User shouldn't lose analysis result just because of quota/storage issues.
+      if (!saved.ok) {
+        pendingDrafts.set(`${uid}:${serviceJournalId}:${draft.analysisId}`, draft);
+        return requested; // Return success with the draft (not the error).
+      }
       return requested;
     }),
     prepareCategoryPolicy: ({ draftId, analysisId, proposal, categories, triggerMappings } = {}) =>
