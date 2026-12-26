@@ -1,7 +1,7 @@
 import { bus } from '../core/bus.js';
 import { addDays, toISODate } from '../core/dates.js';
 import { safeSetItem } from '../core/storage.js';
-import { loadPrayer, prayerDateISO, prayerMinutes, prayerTimes } from './prayer.js';
+import { loadPrayer, PRAYER_TZ, prayerTimes } from './prayer.js';
 import { getRecord, setRecord } from './records.js';
 // Встречный импорт: stats.js берёт отсюда QAZA_HABIT_ID, отсюда нужен
 // qazaDoneOn — второго читателя поля h6 нет, дублировать его нельзя. Цикл
@@ -384,6 +384,17 @@ function qazaDoneCount(qaza, date) {
   }
   return count;
 }
+// Счётчик h6 за день для записи в records (№21). Канонический свидетель дня —
+// журнал выполнений youplanner.qaza.log: статистика читает его для дней с
+// since, а история каза — только локальный стек отмены, который может
+// отставать от журнала (второе устройство, неотправленная правка раздела).
+// Ручные добавления не считаются (qazaLogDoneByDay их уже отбрасывает).
+// Журнала нет вовсе (день до его заведения) — остаётся локальная история.
+function qazaDoneForH6(qaza, date) {
+  const log = loadQazaLog();
+  if (log) return qazaLogDoneByDay(log)[date] || 0;
+  return qazaDoneCount(qaza, date);
+}
 // Каза за каждый день периода и сумма за период (§5). Правило источника за
 // день — «журнал с since, до него поле h6 записей» — раньше жило только
 // в отрисовке статистики, но это правило хранилища, а не разметки: view
@@ -409,38 +420,79 @@ export function qazaDayCounts(records, log, dates) {
   }
   return { values: values, total: total };
 }
+// Полночь UTC+3 указанной даты расписания 'YYYY-MM-DD' в миллисекундах эпохи.
+// PRAYER_TZ — пояс расписания prayerTimes(), а не пояс устройства: с ним
+// времена намазов считаются от полуночи UTC+3, а граница дня каза ниже
+// пересчитывается в локальный пояс устройства (№20).
+function utc3MidnightMs(iso) {
+  const parts = String(iso).split('-');
+  return Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])) -
+    PRAYER_TZ * 3600000;
+}
+// Момент Фаджра (мс эпохи) для даты расписания UTC+3. Координат нет или
+// расчёт не удался (в том числе за полярным кругом, где Фаджр приходит null) —
+// 05:00 UTC+3. Number.isFinite, а не isFinite: isFinite(null) истинно и дал бы
+// границу 00:00.
+function fajrMsForScheduleDate(iso, prayer) {
+  const FALLBACK = 5 * 60;
+  if (prayer) {
+    try {
+      const times = prayerTimes(iso, prayer.lat, prayer.lng,
+        prayer.madhhab, prayer.method);
+      if (times && Number.isFinite(times.fajr)) {
+        return utc3MidnightMs(iso) + times.fajr * 60000;
+      }
+    } catch (e) {
+      // расчёт не удался — ниже fallback
+    }
+  }
+  return utc3MidnightMs(iso) + FALLBACK * 60000;
+}
+// Момент Фаджра (мс эпохи), приходящийся на локальную календарную дату
+// устройства localIso. Дата расписания UTC+3 может отличаться от локальной на
+// сутки в поясах западнее UTC-2, поэтому проверяются соседние сутки и берётся
+// та, чей Фаджр действительно попадает на localIso.
+function fajrMsOnLocalDate(now, localIso, prayer) {
+  const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  for (let shift = -1; shift <= 1; shift++) {
+    const iso = toISODate(addDays(base, shift));
+    const ms = fajrMsForScheduleDate(iso, prayer);
+    if (toISODate(new Date(ms)) === localIso) return ms;
+  }
+  // На практике недостижимо (Фаджр отстоит от полуночи на часы, а не на
+  // сутки); на всякий случай — полночь локальной даты плюс 05:00 локально.
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 5, 0, 0, 0).getTime();
+}
 // Выполнение текущего намаза: остаток уменьшается, курсор сдвигается дальше.
 // Счётчик каза за сегодня пишется в youplanner.records как привычка h6 —
 // это единственное место, откуда его читают прогресс-круги таблицы.
-// Начало дня каза в минутах от полуночи (§5): намаз, сделанный до Фаджра,
-// относится к предыдущему дню. Фаджр берётся из prayerTimes() по текущим
-// координатам; координат нет или расчёт не удался — 05:00 UTC+3.
+// Начало дня каза в минутах от локальной полуночи устройства (§5): намаз,
+// сделанный до Фаджра, относится к предыдущему дню. Фаджр берётся из
+// prayerTimes() по текущим координатам и пересчитывается в текущий часовой
+// пояс устройства; координат нет или расчёт не удался — 05:00 UTC+3, тоже
+// пересчитанные в локальный пояс (№20: раньше граница сверялась по UTC+3, а
+// ключ дня брался локальный, и вне UTC+3 день каза сдвигался).
 export function kazaDayBoundary(now) {
-  const FALLBACK = 5 * 60;
-
+  const localIso = toISODate(now);
   const prayer = loadPrayer();
-  if (!prayer) return FALLBACK;
-
-  try {
-    const times = prayerTimes(prayerDateISO(now), prayer.lat, prayer.lng,
-      prayer.madhhab, prayer.method);
-    // Number.isFinite, а не isFinite: за полярным кругом Фаджр приходит
-    // как null, а isFinite(null) истинно и дал бы границу 00:00
-    if (!times || !Number.isFinite(times.fajr)) return FALLBACK;
-    return times.fajr;
-  } catch (e) {
-    return FALLBACK;
-  }
+  const ms = fajrMsOnLocalDate(now, localIso, prayer);
+  const local = new Date(ms);
+  return local.getHours() * 60 + local.getMinutes() +
+    local.getSeconds() / 60 + local.getMilliseconds() / 60000;
 }
 // День, к которому относится выполнение каза прямо сейчас. До Фаджра это
 // вчерашний день: ночью человек завершает вчерашний намаз, а не сегодняшний.
-// Часы сверяются по UTC+3 — тому же поясу, в котором считает prayerTimes(),
-// а ключ дня берётся общим toISODate, как у остальных записей.
+// И граница, и ключ дня — в текущем часовом поясе устройства: ключ берётся
+// общим toISODate (локальные компоненты), граница — локальным моментом Фаджра
+// (kazaDayBoundary). Сравнение по моменту эпохи, без потери долей минуты.
 export function kazaDayFor(now) {
-  const minutes = prayerMinutes(now);
-  return minutes >= kazaDayBoundary(now)
-    ? toISODate(now)
-    : toISODate(addDays(now, -1));
+  const local = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const localIso = toISODate(local);
+  const prayer = loadPrayer();
+  const boundaryMs = fajrMsOnLocalDate(now, localIso, prayer);
+  return now.getTime() >= boundaryMs
+    ? localIso
+    : toISODate(addDays(local, -1));
 }
 export function markQazaDone(qaza, today) {
   const key = NAMAZ_ORDER[qaza.cursor];
@@ -468,7 +520,7 @@ export function markQazaDone(qaza, today) {
   }
   logAppended = true;
 
-  if (!setRecord(today, QAZA_HABIT_ID, qazaDoneCount(qaza, today))) {
+  if (!setRecord(today, QAZA_HABIT_ID, qazaDoneForH6(qaza, today))) {
     rollback();
     return false;
   }
@@ -572,7 +624,7 @@ export function undoQazaDone(qaza, today) {
     if (qaza.cursor < 0) qaza.cursor = 0;
 
     // Ноль записывается как значимое значение, а не как удаление записи
-    if (!setRecord(today, QAZA_HABIT_ID, qazaDoneCount(qaza, today))) {
+    if (!setRecord(today, QAZA_HABIT_ID, qazaDoneForH6(qaza, today))) {
       rollback();
       return false;
     }
