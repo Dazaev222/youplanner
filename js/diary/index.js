@@ -291,7 +291,12 @@ export function createDiaryService({
           commands,
           consent,
         });
-        if (applied.ok) await emit();
+        if (applied.ok) {
+          // №92 follow-up: remove draft from buffer after successful application.
+          const appliedId = (source && source.analysisId) || referenceId;
+          if (appliedId) pendingDrafts.delete(`${uid}:${serviceJournalId}:${appliedId}`);
+          await emit();
+        }
         return applied;
       }),
     importBackup: ({ plan, sessionId, onEntry } = {}) => withUid(async (uid) => {
