@@ -29,7 +29,7 @@
 // состояние стёр бы несработавшую локальную правку или вернул бы отменённую
 // запись журнала (dropLastQazaLog). Модуль чистый: ни bus, ни хранилища —
 // только функции над данными; записи делает applyMergedFromCloud (sync.js).
-import { hasData, mergeTombstonesById } from './core.js';
+import { hasData, mergeTombstonesById, sanitizeCloudArchive } from './core.js';
 import { CLOUD_SECTIONS } from './sections.js';
 import { validQazaLogEntries } from '../data/qaza.js';
 import { validSleepHistory } from '../data/sleep.js';
@@ -1034,6 +1034,10 @@ export function mergeCloudIntoLocal(local, cloud, opts) {
   }
 
   // Archive — производные месячные сводки: объединение по месяцам всегда.
-  merged.archive = mergeArchive(local.archive, cloud.archive);
+  // №46: битый месяц облака (ключ не YYYY-MM, сектор не-объект) отравил бы PUT —
+  // loadArchive фильтрует при чтении, но mergeMonthsPart слепляет всё как есть;
+  // sanitizeCloudArchive вырезает битое ДО mergeArchive, валидное живёт дальше.
+  const cloudArchive = cloud.archive ? sanitizeCloudArchive(cloud.archive) : null;
+  merged.archive = mergeArchive(local.archive, cloudArchive);
   return merged;
 }

@@ -3,7 +3,7 @@
 // This prevents partial data loss when only some habits/records are corrupted.
 
 import assert from 'assert';
-import { sanitizeCloudHabits, sanitizeCloudRecords } from '../js/sync/core.js';
+import { sanitizeCloudArchive, sanitizeCloudHabits, sanitizeCloudRecords } from '../js/sync/core.js';
 import test from 'node:test';
 
 test('sanitizeCloudHabits preserves valid items and filters garbage', () => {
@@ -82,4 +82,114 @@ test('sanitizeCloudRecords handles all-garbage gracefully', () => {
   const partiallyBad = { '2026-12-24': { ok: true }, 'not-a-date': {} };
   const mixedResult = sanitizeCloudRecords(partiallyBad);
   assert.deepStrictEqual(Object.keys(mixedResult), ['2026-12-24']);
+});
+// ── №46: sanitizeCloudArchive — архив переживает битые месяцы/разделы ──────────
+// Прежний валидатор (validCloudArchive) отвергал ВЕСЬ раздел при одном битом
+// ключе месяца; теперь битое отфильтровывается молча, валидные сводки живут.
+// Форма результата зеркалит normalizeArchive (js/data/archive.js): все четыре
+// раздела { sleep, fast, qaza, records } присутствуют всегда.
+
+test('sanitizeCloudArchive keeps valid months, drops broken keys and values', () => {
+  const input = {
+    version: 1,
+    sleep: {
+      months: {
+        '2026-11': { days: 30, totalMin: 13000 },   // valid
+        'nov-2026': { junk: true },                 // bad key → dropped
+        '2026-12': null,                            // bad value → dropped
+        '2026-13': ['array'],                       // array value → dropped
+      },
+    },
+    fast: {
+      months: {
+        '2026-11': { done: 12, added: 3 },          // valid
+        'not-a-month': { x: 1 },                    // bad key → dropped
+      },
+      since: '2024-09-05',                          // valid YYYY-MM-DD → kept
+    },
+    qaza: { months: {} },                           // valid empty part
+    records: { months: { '2026-12': { days: 28, habits: {} } } },  // valid
+  };
+
+  const result = sanitizeCloudArchive(input);
+
+  assert.deepStrictEqual(Object.keys(result).sort(),
+    ['fast', 'qaza', 'records', 'sleep', 'version']);
+  assert.strictEqual(result.version, 1);
+  assert.deepStrictEqual(Object.keys(result.sleep.months), ['2026-11']);
+  assert.deepStrictEqual(Object.keys(result.fast.months), ['2026-11']);
+  assert.equal(result.fast.since, '2024-09-05');
+  assert.deepStrictEqual(result.qaza, { months: {} });
+  assert.deepStrictEqual(Object.keys(result.records.months), ['2026-12']);
+});
+
+test('sanitizeCloudArchive degrades broken parts to empty months, never drops the key', () => {
+  // Структурно сломанный раздел не исчезает из архива — как в normalizeMonthsPart:
+  // mergeArchive и рендер ждут все четыре ключа.
+  const input = {
+    version: 1,
+    sleep: null,                                   // part missing entirely
+    fast: 'corrupted string',                      // wrong type
+    qaza: { months: 'not-an-object' },             // corrupted months map
+    records: {},                                   // no months key
+  };
+
+  const result = sanitizeCloudArchive(input);
+
+  assert.deepStrictEqual(result.sleep, { months: {} });
+  assert.deepStrictEqual(result.fast, { months: {} });
+  assert.ok(!('since' in result.fast), 'битый раздел не несёт since');
+  assert.deepStrictEqual(result.qaza, { months: {} });
+  assert.deepStrictEqual(result.records, { months: {} });
+});
+
+test('sanitizeCloudArchive drops malformed fast.since but keeps months', () => {
+  const result = sanitizeCloudArchive({
+    version: 1,
+    sleep: { months: {} },
+    fast: { months: { '2026-12': { done: 1 } }, since: '2026-12-32T00:00Z' },
+    qaza: { months: {} },
+    records: { months: {} },
+  });
+  assert.ok(!('since' in result.fast), 'since не YYYY-MM-DD → отброшен');
+  assert.deepStrictEqual(Object.keys(result.fast.months), ['2026-12']);
+});
+
+test('sanitizeCloudArchive returns null only for un-understandable sections', () => {
+  assert.strictEqual(sanitizeCloudArchive(null), null);
+  assert.strictEqual(sanitizeCloudArchive([]), null);
+  assert.strictEqual(sanitizeCloudArchive('dict'), null);
+  assert.strictEqual(sanitizeCloudArchive({ version: 999 }), null, 'чужой version');
+  assert.strictEqual(sanitizeCloudArchive({ version: undefined }), null, 'без version');
+
+  // Полностью пустой, но с правильной версией — допустимая заготовка архива.
+  const emptyish = sanitizeCloudArchive({ version: 1 });
+  assert.deepStrictEqual(emptyish, {
+    version: 1,
+    sleep: { months: {} }, fast: { months: {} },
+    qaza: { months: {} }, records: { months: {} },
+  });
+});
+
+test('sanitizeCloudArchive output always passes validCloudArchive shape rules', () => {
+  // Инвариант: результат санитайзера никогда не даёт apply-engine значению,
+  // которое строгие правила формы (как в backup.js / старых снимках) отклонили бы.
+  const tricky = {
+    version: 1,
+    sleep: { months: { '2026-02': { a: 1 }, '6-2026': {}, '': {} } },
+    fast: { months: [], since: '2026-02-30' },       // months массив — не карта
+    qaza: { months: { '2026-13': { deep: { nested: true } } } },
+    records: { nope: true },
+  };
+  const cleaned = sanitizeCloudArchive(tricky);
+  // Все ключи месяцев соответствуют ^\d{4}-\d{2}$ и значения — объекты.
+  const parts = ['sleep', 'fast', 'qaza', 'records'];
+  for (const p of parts) {
+    assert.ok(cleaned[p] && typeof cleaned[p].months === 'object');
+    for (const [k, v] of Object.entries(cleaned[p].months)) {
+      assert.match(k, /^\d{4}-\d{2}$/);
+      assert.ok(v && typeof v === 'object' && !Array.isArray(v));
+    }
+  }
+  if ('since' in cleaned.fast) assert.match(cleaned.fast.since, /^\d{4}-\d{2}-\d{2}$/);
 });

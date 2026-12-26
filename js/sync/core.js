@@ -357,6 +357,55 @@ export function validCloudArchive(archive) {
       (typeof since !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(since))) return false;
   return true;
 }
+// №46: Sanitize cloud archive instead of rejecting entire section on any invalid entry.
+// Like sanitizeCloudHabits/sanitizeCloudRecords but works on the nested archive structure:
+// preserves valid parts/months while dropping broken ones. Mirrors normalizeArchive
+// (js/data/archive.js): keeps all four parts { sleep, fast, qaza, records } with their
+// cleaned months maps — a structurally-broken part degrades to empty months, not to a
+// missing key. Returns null only for version mismatch / non-object (the section cannot
+// be understood at all). Never throws for structural issues.
+export function sanitizeCloudArchive(archive) {
+  if (!archive || typeof archive !== 'object' || Array.isArray(archive)) return null;
+  if (archive.version !== ARCHIVE_VERSION) return null;
+
+  const result = { version: ARCHIVE_VERSION };
+
+  // Part-level cleaning mirrors normalizeMonthsPart from js/data/archive.js:
+  // only 'YYYY-MM' keys with object values survive; anything else is dropped silently.
+  function cleanMonthsPart(part) {
+    const months = {};
+    if (part && typeof part === 'object' && !Array.isArray(part) &&
+        part.months && typeof part.months === 'object' && !Array.isArray(part.months)) {
+      const keys = Object.keys(part.months);
+      for (let i = 0; i < keys.length; i++) {
+        if (!/^\d{4}-\d{2}$/.test(keys[i])) continue;
+        const value = part.months[keys[i]];
+        if (value && typeof value === 'object' && !Array.isArray(value)) {
+          months[keys[i]] = value;
+        }
+      }
+    }
+    return { months: months };
+  }
+
+  result.sleep = cleanMonthsPart(archive.sleep);
+  result.qaza = cleanMonthsPart(archive.qaza);
+  result.records = cleanMonthsPart(archive.records);
+
+  // Fast keeps its optional 'since' date when it looks like 'YYYY-MM-DD';
+  // a malformed since is dropped, the months still survive.
+  const fast = cleanMonthsPart(archive.fast);
+  if (archive.fast && typeof archive.fast === 'object' && !Array.isArray(archive.fast)) {
+    const since = archive.fast.since;
+    if (typeof since === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(since)) {
+      fast.since = since;
+    }
+  }
+  result.fast = fast;
+
+  return result;
+}
+
 // Надгробия удалённых привычек (js/data/habits.js): объект id → метка
 // удаления. От остальных валидаторов отличается возвратом: раздел плоский,
 // поэтому битые записи не роняют его целиком, а отбрасываются — возвращается

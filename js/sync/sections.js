@@ -48,7 +48,7 @@ import { PRAYER_KEY } from '../data/prayer.js';
 import { QAZA_LOG_KEY, QAZA_LOG_VERSION, QAZA_STORAGE_KEY, validQazaLogEntries } from '../data/qaza.js';
 import { SLEEP_KEY, validSleepHistory } from '../data/sleep.js';
 import { STORAGE_KEYS } from '../data/storage.js';
-import { mergeTombstonesById, sanitizeCloudHabits, sanitizeCloudRecords, validCloudArchive, validCloudFast, validCloudPrayer, validCloudQaza, validCloudQazaLog, validCloudSchedule, validCloudSleep, validCloudTombstones } from './core.js';
+import { mergeTombstonesById, sanitizeCloudArchive, sanitizeCloudHabits, sanitizeCloudRecords, validCloudFast, validCloudPrayer, validCloudQaza, validCloudQazaLog, validCloudSchedule, validCloudSleep, validCloudTombstones } from './core.js';
 
 // Перестройки перед записью. Чистые функции: значение приходит уже
 // провалидированным, хранилище не трогают. Функции-декларации, как в
@@ -229,15 +229,22 @@ export const CLOUD_SECTIONS = [
   },
   // Архив: заменяет локальный целиком — сводки производные, месяцы
   // пересчитываются при каждой архивации. Раздела в снимке нет — локальный
-  // не трогается.
+  // не трогается. №46: sanitizeCloudArchive вместо validCloudArchive — битый
+  // месяц/раздел отфильтровывается молча (форма как у normalizeArchive), но
+  // валидные месяцы архива переживают; раздел целиком отвергается только при
+  // чужом version или не-объекте (validate вернёт null → пропуск).
   {
     name: 'archive',
     key: ARCHIVE_KEY,
-    validate: validCloudArchive,
+    validate: sanitizeCloudArchive,
     envelope: false,
     emptyWins: 'always',
     skipWhenPending: false,
-    normalize: null,
+    // normalize — сам санитайзер (как у tombstones): apply-engine пишет в
+    // хранилище именно нормализованное значение, не сырой снимок. Гейт и
+    // запись должны идти по одной и той же очищенной форме, иначе битый
+    // месяц переживёт проверку и попадёт в localStorage.
+    normalize: sanitizeCloudArchive,
     snapshotMerge: null,
     raceMerge: 'archive',
     onWrite: null,
