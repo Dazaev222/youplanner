@@ -42,6 +42,7 @@ function makeNode(tag, doc) {
   const node = {
     tagName: tag, className: '', innerHTML: '', hidden: false, value: '',
     disabled: false, style: {}, dataset: {}, children: [], _events: {},
+    scrollTop: 0,
     _parent: null, _doc: doc,
     addEventListener(type, fn) { (node._events[type] || (node._events[type] = [])).push(fn); },
     removeEventListener(type, fn) {
@@ -71,16 +72,67 @@ function makeNode(tag, doc) {
       return false;
     },
     querySelectorAll(selector) {
-      const parts = String(selector).split(',').map(s => s.trim()).filter(Boolean);
-      const matches = (n) => parts.some((part) => {
-        if (part.charAt(0) === '.') return hasClass(n, part.slice(1));
-        if (part.charAt(0) === '[') return n.hasAttribute(part.slice(1, -1));
-        return String(n.tagName).toLowerCase() === part.toLowerCase();
-      });
+      // Поддерживаем тот же минимум, что зовёт экран, плюс составные и
+      // вложенные селекторы вида `[data-task-id="t1"] .matrix-check` —
+      // ими №61 возвращает фокус после пересборки.
+      const groups = String(selector).split(',').map(s => s.trim()).filter(Boolean);
+      const matchesSimple = (n, part) => {
+        let rest = part;
+        const tag = rest.match(/^[a-zA-Z][\w-]*/);
+        if (tag) {
+          if (String(n.tagName).toLowerCase() !== tag[0].toLowerCase()) return false;
+          rest = rest.slice(tag[0].length);
+        }
+        const tokenRe = /#[^.#\[\s]+|\.[^.#\[\s]+|\[[^\]]+\]/g;
+        let consumed = 0;
+        let m;
+        while ((m = tokenRe.exec(rest))) {
+          if (m.index !== consumed) return false;
+          consumed = m.index + m[0].length;
+          const tok = m[0];
+          if (tok.charAt(0) === '#') {
+            if (String(n.id || '') !== tok.slice(1)) return false;
+          } else if (tok.charAt(0) === '.') {
+            if (!hasClass(n, tok.slice(1))) return false;
+          } else {
+            const inner = tok.slice(1, -1);
+            const eq = inner.indexOf('=');
+            if (eq < 0) {
+              if (!n.hasAttribute(inner)) return false;
+            } else {
+              const name = inner.slice(0, eq).trim();
+              let want = inner.slice(eq + 1).trim();
+              if (want.length >= 2 && (want.charAt(0) === '"' || want.charAt(0) === "'") &&
+                  want.charAt(want.length - 1) === want.charAt(0)) {
+                want = want.slice(1, -1);
+              }
+              let have = n.hasAttribute(name) ? n.getAttribute(name) : null;
+              if (have === null && name.indexOf('data-') === 0 && n.dataset) {
+                const camel = name.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+                if (n.dataset[camel] !== undefined) have = String(n.dataset[camel]);
+              }
+              if (have !== want) return false;
+            }
+          }
+        }
+        return consumed === rest.length;
+      };
+      const matchesChain = (n, sel) => {
+        const chain = sel.split(/\s+/).filter(Boolean);
+        if (!chain.length) return false;
+        if (!matchesSimple(n, chain[chain.length - 1])) return false;
+        let cur = n._parent;
+        for (let i = chain.length - 2; i >= 0; i--) {
+          while (cur && !matchesSimple(cur, chain[i])) cur = cur._parent;
+          if (!cur) return false;
+          cur = cur._parent;
+        }
+        return true;
+      };
       const out = [];
       const walk = (n) => {
         for (const child of n.children) {
-          if (matches(child)) out.push(child);
+          if (groups.some(sel => matchesChain(child, sel))) out.push(child);
           walk(child);
         }
       };
@@ -107,6 +159,13 @@ function makeNode(tag, doc) {
     set: (value) => {
       text = value === null || value === undefined ? '' : String(value);
       if (text === '') {
+        // Как браузер: удалённый из документа узел в фокусе отдаёт фокус body
+        // (activeElement перестаёт указывать на снятое поддерево).
+        if (doc && doc.activeElement) {
+          for (let cur = doc.activeElement; cur; cur = cur._parent) {
+            if (cur === node) { doc.activeElement = null; break; }
+          }
+        }
         for (const child of node.children) child._parent = null;
         node.children.length = 0;
       }
@@ -217,4 +276,74 @@ test('изменение состава задач пересобирает се
 
   assert.equal(rows(dom.screen).length, 2, 'новая задача не появилась на экране');
   assert.equal(titleOf(rowById(dom.screen, 't2')), 'Вторая');
+});
+
+/* --- №61: scroll/focus при перерисовке того же экрана --------------------- */
+
+test('№61 пересборка того же экрана сохраняет scrollTop и фокус на строке задачи', () => {
+  const app = loadApp();
+  const dom = installDom(app);
+  seed(app, [
+    task({ id: 't1', title: 'Первая', order: 1 }),
+    task({ id: 't2', title: 'Вторая', order: 2 }),
+  ]);
+
+  const list = dom.screen.querySelectorAll('.matrix-list')[0];
+  assert.ok(list, 'в сетке обязан быть scroll-контейнер .matrix-list');
+  list.scrollTop = 120;
+  const oldRow = rowById(dom.screen, 't1');
+  oldRow.focus();
+  assert.equal(dom.doc.activeElement, oldRow, 'фокус ставится на строку t1');
+
+  // Форсируем полную пересборку того же экрана: меняем порядок строк
+  // (tryPatchGrid видит другой order и возвращает false).
+  app.context.saveTasks([
+    task({ id: 't1', title: 'Первая', order: 2 }),
+    task({ id: 't2', title: 'Вторая', order: 1 }),
+  ]);
+  app.context.renderMatrixView();
+
+  const rebuiltRow = rowById(dom.screen, 't1');
+  assert.notEqual(rebuiltRow, oldRow, 'смена порядка обязана пересобрать сетку целиком');
+  const rebuiltList = dom.screen.querySelectorAll('.matrix-list')[0];
+  assert.equal(rebuiltList.scrollTop, 120,
+    'прокрутка того же экрана обязана пережить пересборку');
+  assert.equal(dom.doc.activeElement, rebuiltRow,
+    'фокус на строке задачи обязан вернуться после пересборки');
+  assert.equal(dom.doc.activeElement.dataset.taskId, 't1');
+});
+
+test('№61 навигация (detail/archive) намеренно сбрасывает scrollTop и фокус', () => {
+  const app = loadApp();
+  const dom = installDom(app);
+  seed(app, [
+    task({ id: 't1', title: 'Первая', order: 1 }),
+    task({ id: 't2', title: 'Вторая', order: 2 }),
+  ]);
+
+  const list = dom.screen.querySelectorAll('.matrix-list')[0];
+  list.scrollTop = 120;
+  const oldRow = rowById(dom.screen, 't1');
+  oldRow.focus();
+
+  // Сетка → полноэкранный квадрант: другой экран, восстанавливать нечего.
+  app.context.openQuadrantView('q4');
+  assert.equal(app.context.matrixDebugState().openQuadrant, 'q4');
+  const detailBody = dom.screen.querySelectorAll('.matrix-detail-body')[0];
+  assert.ok(detailBody, 'в detail-виде обязан быть scroll-контейнер .matrix-detail-body');
+  assert.equal(detailBody.scrollTop, 0, 'навигация сбрасывает прокрутку в 0');
+  assert.ok(!dom.doc.activeElement || dom.doc.activeElement === dom.doc.body,
+    'навигация снимает фокус со старой строки сетки');
+
+  // Detail → архив: тоже навигация, прокрутка и фокус не переезжают.
+  detailBody.scrollTop = 80;
+  const archiveBtn = dom.screen.querySelectorAll('.matrix-toolbar-archive')[0];
+  assert.ok(archiveBtn, 'в detail-виде обязана быть кнопка архива');
+  archiveBtn.fire('click');
+  assert.equal(app.context.matrixDebugState().archiveOpen, true);
+  const archiveBody = dom.screen.querySelectorAll('.matrix-detail-body')[0];
+  assert.ok(archiveBody, 'в архиве обязан быть scroll-контейнер .matrix-detail-body');
+  assert.equal(archiveBody.scrollTop, 0, 'переход в архив сбрасывает прокрутку в 0');
+  assert.ok(!dom.doc.activeElement || dom.doc.activeElement === dom.doc.body,
+    'переход в архив снимает фокус с detail-экрана');
 });

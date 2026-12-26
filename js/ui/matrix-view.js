@@ -179,6 +179,11 @@ let gridAdd = {};
 // (аудит 2026-12-13): на слабом устройстве полная пересборка четырёх
 // карточек на каждое сохранение задачи заметна.
 let gridSnapshot = null;
+// №61: ключ последнего полностью пересобранного экрана (вид + день +
+// квадрант). Пересборка ТОГО ЖЕ экрана (патч сетки не сошёлся) сохраняет
+// прокрутку и фокус; навигация (вид/квадрант/день сменились) сбрасывает их
+// намеренно — возвращать прокрутку чужого экрана некуда.
+let lastViewKey = null;
 let submitting = false;        // одна точка submit: второй Enter не дублирует
 
 // Стек листов поверх экрана. Порядок — нижний первым, верхний последним; Escape
@@ -3143,6 +3148,97 @@ function tryPatchGrid(screen, now) {
   return true;
 }
 
+// №61: ключ экрана для решения «та же самая перерисовка или навигация».
+function viewKeyOf(now) {
+  const kind = archiveOpen ? 'archive' : (openQuadrant ? 'detail' : 'grid');
+  return {
+    kind: kind,
+    day: toISODate(now),
+    quadrant: kind === 'detail' ? openQuadrant : null,
+  };
+}
+
+function sameViewKey(a, b) {
+  return !!a && !!b && a.kind === b.kind && a.day === b.day && a.quadrant === b.quadrant;
+}
+
+// Прокручиваемые контейнеры экрана: сетка (.matrix-list — по одному на
+// квадрант с задачами) и полноэкранные списки detail/archive (.matrix-detail-body).
+const SCROLL_CONTAINER_SELECTOR = '.matrix-list, .matrix-detail-body';
+
+function scrollContainersOf(screen) {
+  if (!screen || typeof screen.querySelectorAll !== 'function') return [];
+  return Array.prototype.slice.call(screen.querySelectorAll(SCROLL_CONTAINER_SELECTOR));
+}
+
+// Стабильный селектор сфокусированного узла: поднимаемся от activeElement до
+// якоря с data-task-id или id, потом уточняем потомка его классами.
+function focusSelectorOf(screen, active) {
+  if (!active || typeof screen.contains !== 'function' || !screen.contains(active)) return null;
+  let anchor = null;
+  let cur = active;
+  while (cur && cur !== screen) {
+    if (cur.dataset && cur.dataset.taskId !== undefined && cur.dataset.taskId !== '') {
+      anchor = cur;
+      break;
+    }
+    if (cur.id) { anchor = cur; break; }
+    cur = cur.parentNode || cur._parent || null;
+  }
+  if (!anchor) return null;
+  const esc = (value) => String(value).replace(/["\\]/g, '\\$&');
+  let base;
+  if (anchor.dataset && anchor.dataset.taskId !== undefined && anchor.dataset.taskId !== '') {
+    base = '[data-task-id="' + esc(anchor.dataset.taskId) + '"]';
+  } else {
+    base = '[id="' + esc(anchor.id) + '"]';
+  }
+  if (anchor === active) return base;
+  // Активный узел — потомок якоря (кнопка в строке задачи): уточняем ВСЕ
+  // классы, чтобы .matrix-act.is-danger не спутался с .matrix-act.
+  const classes = String(active.className || '').trim().split(/\s+/).filter(Boolean);
+  if (!classes.length) return base;
+  return base + ' .' + classes.join('.');
+}
+
+function saveScrollFocus(screen) {
+  const containers = scrollContainersOf(screen);
+  const active = document.activeElement;
+  const activeInside = !!(active && typeof screen.contains === 'function' &&
+    screen.contains(active));
+  let index = -1;
+  if (activeInside) {
+    for (let i = 0; i < containers.length; i++) {
+      if (typeof containers[i].contains === 'function' && containers[i].contains(active)) {
+        index = i;
+        break;
+      }
+    }
+  }
+  if (index < 0) {
+    for (let i = 0; i < containers.length; i++) {
+      if (Number(containers[i].scrollTop) !== 0) { index = i; break; }
+    }
+  }
+  if (index < 0 && containers.length) index = 0;
+  return {
+    containerIndex: index,
+    scrollTop: index >= 0 ? (Number(containers[index].scrollTop) || 0) : 0,
+    focusSelector: activeInside ? focusSelectorOf(screen, active) : null,
+  };
+}
+
+function restoreScrollFocus(screen, saved) {
+  if (!saved) return;
+  const containers = scrollContainersOf(screen);
+  const box = saved.containerIndex >= 0 ? containers[saved.containerIndex] : null;
+  if (box) box.scrollTop = saved.scrollTop;
+  if (saved.focusSelector && typeof screen.querySelector === 'function') {
+    const node = screen.querySelector(saved.focusSelector);
+    if (node && typeof node.focus === 'function') node.focus();
+  }
+}
+
 export function renderMatrixView() {
   const host = document.getElementById('matrix-view');
   if (!host) return;
@@ -3150,6 +3246,7 @@ export function renderMatrixView() {
   tasksUnreadable = loaded === null;
   tasks = loaded || [];
   const now = today();
+  const viewKey = viewKeyOf(now);
 
   // Перерисовка снимает ТОЛЬКО экран. Листы живут в #matrix-view отдельным
   // слоем: на этом держится и «не теряет текст», и будущий вложенный
@@ -3164,14 +3261,22 @@ export function renderMatrixView() {
     box.appendChild(el('p', 'matrix-empty-label', UNREADABLE_TEXT));
     screen.appendChild(box);
     gridSnapshot = null;
+    lastViewKey = null;
     syncOverlayChrome();
     return;
   }
 
   if (!archiveOpen && !openQuadrant && gridSnapshot && tryPatchGrid(screen, now)) {
+    lastViewKey = viewKey;
     syncOverlayChrome();
     return;
   }
+
+  // №61: тот же экран пересобирается с нуля (tryPatchGrid не сошёлся) —
+  // запоминаем прокрутку активного контейнера и фокус, чтобы вернуть их
+  // после пересборки. Навигация (viewKey сменился) сбрасывает намеренно.
+  const sameView = sameViewKey(viewKey, lastViewKey);
+  const saved = sameView ? saveScrollFocus(screen) : null;
 
   screen.textContent = '';
   detailAdd = null;
@@ -3181,6 +3286,8 @@ export function renderMatrixView() {
   else renderGrid(screen, now);
 
   gridSnapshot = (!archiveOpen && !openQuadrant) ? gridSignature(now) : null;
+  lastViewKey = viewKey;
+  if (saved) restoreScrollFocus(screen, saved);
   syncOverlayChrome();
 }
 
