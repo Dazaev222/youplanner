@@ -73,6 +73,40 @@ export let deniedStatus = 0;
 // на свежую пару, и ИСХОДНЫЙ запрос повторяется один раз с новым токеном.
 // «Permission denied» (правила не пускают) и повторный 401 после refresh
 // обновлением не лечатся — это уже честный sync:denied.
+// Обёртка ответа: гард снимается только ПОСЛЕ чтения тела — иначе финал
+// fetch (заголовки) разжимал бы таймер раньше, чем ответ дочитан, и №46
+// возвращался бы. Тонкая обёртка вокруг исходного объекта; песочницы без
+// Abort API идут по ветке «нет сигнала» в timeoutGuard — вырождаются как есть.
+// Гард гасится ровно один раз, исход чтения уходит вызывающему БЕЗ ИЗМЕНЕНИЙ:
+// отклонение оригинала не переносится на производную цепочку (иначе
+// синхронный тест с catch внутри saw бы получил второй unhandledRejection).
+function wrapReadMethods(response, guard) {
+  let cancelled = false;
+  function settle() {
+    if (cancelled) return;
+    cancelled = true;
+    guard.cancel();
+  }
+  // text(): у реального Response есть, у мок-объектов часто нет.
+  if (typeof response.text === 'function') {
+    const origText = response.text.bind(response);
+    response.text = () => {
+      const p = origText();
+      // Оба обработчика возвращают undefined → производная всегда fulfill'ится,
+      // исход p достаётся только оригиналу.
+      p.then(settle, settle);
+      return p;
+    };
+  }
+  // json(): всегда существует на Response.
+  const origJson = response.json.bind(response);
+  response.json = () => {
+    const p = origJson();
+    p.then(settle, settle);
+    return p;
+  };
+}
+
 function authedFetch(url, options, token) {
   const guard = timeoutGuard(SYNC_TIMEOUT_MS);
   let requestUrl = url;
@@ -80,7 +114,22 @@ function authedFetch(url, options, token) {
     requestUrl = url + (url.indexOf('?') === -1 ? '?' : '&') +
       'auth=' + encodeURIComponent(token);
   }
-  return fetch(requestUrl, Object.assign({}, options, { signal: guard.signal }));
+  return fetch(requestUrl, Object.assign({}, options, { signal: guard.signal }))
+    .then((res) => {
+      // Сигнала нет (песочница без Abort API) — снимать нечего.
+      if (!guard.signal) return res;
+      // Тела нет (204/205/304) — читать нечего, снимаем сразу.
+      if ([204, 205, 304].includes(res.status)) {
+        guard.cancel();
+        return res;
+      }
+      wrapReadMethods(res, guard);
+      return res;
+    }, (error) => {
+      // Fetch упёрся (DNS, обрыв до заголовков) — гард больше не нужен.
+      guard.cancel();
+      throw error;
+    });
 }
 
 // Протух ли токен по этому ответу. Тело читается СКЛОНА текстом (не json()):
