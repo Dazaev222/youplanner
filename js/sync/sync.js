@@ -80,8 +80,7 @@ function authedFetch(url, options, token) {
     requestUrl = url + (url.indexOf('?') === -1 ? '?' : '&') +
       'auth=' + encodeURIComponent(token);
   }
-  return fetch(requestUrl, Object.assign({}, options, { signal: guard.signal }))
-    .finally(guard.cancel);
+  return fetch(requestUrl, Object.assign({}, options, { signal: guard.signal }));
 }
 
 // Протух ли токен по этому ответу. Тело читается СКЛОНА текстом (не json()):
