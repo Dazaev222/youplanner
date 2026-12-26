@@ -925,9 +925,12 @@ function snapshotPathMap(snapshot, journalId) {
   return map;
 }
 
-function pushUnique(list, item) {
-  const key = JSON.stringify(item);
-  if (!list.some((existing) => JSON.stringify(existing) === key)) list.push(item);
+// Ключи уже накопленных элементов списка для O(1)-проверки дубликата (№68):
+// прежний pushUnique заново сериализовал весь список на каждый элемент.
+function uniqueKeysOf(list) {
+  const keys = new Set();
+  for (const item of list || []) keys.add(JSON.stringify(item));
+  return keys;
 }
 
 function reportFrom(plan, statuses, state) {
@@ -1006,6 +1009,17 @@ export async function executeImport(planOrOptions, dependencies = {}) {
     requiresSeparateConsent: plan.requiresSeparateConsent || [],
     addedIds,
   };
+  const uniqueKeys = {
+    skipped: uniqueKeysOf(state.skipped),
+    conflicts: uniqueKeysOf(state.conflicts),
+    blockedDependencies: uniqueKeysOf(state.blockedDependencies),
+  };
+  function pushUnique(field, item) {
+    const key = JSON.stringify(item);
+    if (uniqueKeys[field].has(key)) return;
+    uniqueKeys[field].add(key);
+    state[field].push(item);
+  }
   const entryById = new Map((plan.entries || []).map((entry) => [entry.entryId, entry]));
   const local = await store.readSnapshot({ uid, journalId });
   const localByPath = snapshotPathMap(local, journalId);
@@ -1014,9 +1028,9 @@ export async function executeImport(planOrOptions, dependencies = {}) {
     if (entry && typeof entry.path === 'string') outboxByPath.set(entry.path, entry);
   }
 
-  for (const item of plan.conflicts || []) pushUnique(state.conflicts, item);
-  for (const item of plan.blockedDependencies || []) pushUnique(state.blockedDependencies, item);
-  for (const item of plan.skipped || []) pushUnique(state.skipped, item);
+  for (const item of plan.conflicts || []) pushUnique('conflicts', item);
+  for (const item of plan.blockedDependencies || []) pushUnique('blockedDependencies', item);
+  for (const item of plan.skipped || []) pushUnique('skipped', item);
 
   let progressError = null;
 
@@ -1123,7 +1137,7 @@ export async function executeImport(planOrOptions, dependencies = {}) {
       return ok(true);
     }
     if (existing && !equivalentDomainRecord(entry.kind, existing.payload, entry.payload)) {
-      pushUnique(state.conflicts, {
+      pushUnique('conflicts', {
         kind: entry.kind, id: entry.id, path: entry.path, reason: 'LOCAL_PAYLOAD_DIFFERS',
       });
       setStatus(entry, 'conflict');
@@ -1160,14 +1174,14 @@ export async function executeImport(planOrOptions, dependencies = {}) {
 
   async function markSkipped(entry, reason = 'equivalent-domain-record') {
     setStatus(entry, 'skipped');
-    pushUnique(state.skipped, {
+    pushUnique('skipped', {
       kind: entry.kind, id: entry.id, path: entry.path, reason,
     });
   }
 
   async function markConflict(entry, reason) {
     setStatus(entry, 'conflict');
-    pushUnique(state.conflicts, {
+    pushUnique('conflicts', {
       kind: entry.kind, id: entry.id, path: entry.path, reason,
     });
   }
@@ -1194,7 +1208,7 @@ export async function executeImport(planOrOptions, dependencies = {}) {
     const blockingDependency = dependencyConflict(entry);
     if (blockingDependency) {
       setStatus(entry, 'blocked');
-      pushUnique(state.blockedDependencies, {
+      pushUnique('blockedDependencies', {
         kind: entry.kind,
         id: entry.id,
         path: entry.path,
@@ -1238,7 +1252,7 @@ export async function executeImport(planOrOptions, dependencies = {}) {
         if (!committed.ok) return committed;
         await updateOutbox(entry, 'blocked', 'AUTH_REQUIRED');
         setStatus(entry, 'blocked');
-        pushUnique(state.blockedDependencies, {
+        pushUnique('blockedDependencies', {
           kind: entry.kind,
           id: entry.id,
           path: entry.path,
@@ -1351,7 +1365,7 @@ export async function executeImport(planOrOptions, dependencies = {}) {
       permissionBlocked = true;
       await updateOutbox(entry, 'blocked', 'AUTH_REQUIRED');
       setStatus(entry, 'blocked');
-      pushUnique(state.blockedDependencies, {
+      pushUnique('blockedDependencies', {
         kind: entry.kind,
         id: entry.id,
         path: entry.path,

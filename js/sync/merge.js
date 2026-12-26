@@ -368,7 +368,16 @@ export function applyPlannerOperation(snapshot, operation, report) {
   };
   const normalized = normalizePlannerV1(snapshot);
   if (!normalized.ok) return fail('invalid-snapshot', snapshot);
-  const out = mergePlannerV1(normalized.snapshot, { schemaVersion: PLANNER_SCHEMA_VERSION }, null);
+  // normalizePlannerV1 уже отдаёт глубокую копию с отсортированными ключами
+  // (№70). Повторный mergePlannerV1 с пустой правой стороной ничего не
+  // добавлял, кроме отсева записей, скрытых надгробием (delete-wins).
+  const out = normalized.snapshot;
+  const hidden = Object.keys(out.tombstones);
+  for (let i = 0; i < hidden.length; i++) {
+    if (Object.prototype.hasOwnProperty.call(out.entries, hidden[i])) {
+      delete out.entries[hidden[i]];
+    }
+  }
 
   const bad = plannerValidateOperation(operation);
   if (bad) return fail(bad, out);

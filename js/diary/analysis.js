@@ -49,6 +49,18 @@ function sanitizeAnalysisInterval(interval) {
   };
 }
 
+// periods.allTime повторял три частотных списка верхнего уровня (№67): в
+// промпт они уходили дважды. Верхний уровень — полный список всех событий,
+// внутри allTime остаются только скалярные метрики периода.
+function sanitizeAllTimePeriod(period) {
+  if (!isAnalysisObject(period)) return null;
+  const out = { ...period };
+  delete out.triggerFrequencies;
+  delete out.reasonFrequencies;
+  delete out.categoryFrequencies;
+  return out;
+}
+
 function sanitizeStatistics(statistics) {
   const periods = statistics.periods || {};
   return {
@@ -76,7 +88,7 @@ function sanitizeStatistics(statistics) {
     reasonFrequencies: statistics.reasonFrequencies || [],
     categoryFrequencies: statistics.categoryFrequencies || [],
     periods: {
-      allTime: periods.allTime || null,
+      allTime: sanitizeAllTimePeriod(periods.allTime),
       currentMonth: periods.currentMonth || null,
     },
   };
