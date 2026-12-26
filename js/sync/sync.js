@@ -87,6 +87,7 @@ function wrapReadMethods(response, guard) {
     cancelled = true;
     guard.cancel();
   }
+  let wrapped = false;
   // text(): у реального Response есть, у мок-объектов часто нет.
   if (typeof response.text === 'function') {
     const origText = response.text.bind(response);
@@ -97,14 +98,21 @@ function wrapReadMethods(response, guard) {
       p.then(settle, settle);
       return p;
     };
+    wrapped = true;
   }
-  // json(): всегда существует на Response.
-  const origJson = response.json.bind(response);
-  response.json = () => {
-    const p = origJson();
-    p.then(settle, settle);
-    return p;
-  };
+  // json(): у реального Response есть, у мок-объектов (ответ 412 без тела)
+  // может отсутствовать — тогда не трогаем.
+  if (typeof response.json === 'function') {
+    const origJson = response.json.bind(response);
+    response.json = () => {
+      const p = origJson();
+      p.then(settle, settle);
+      return p;
+    };
+    wrapped = true;
+  }
+  // Читать нечего (заглушка без text/json) — снимаем гард сразу.
+  if (!wrapped) settle();
 }
 
 function authedFetch(url, options, token) {
