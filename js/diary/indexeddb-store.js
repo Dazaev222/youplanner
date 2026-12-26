@@ -31,6 +31,31 @@ export function mapStorageError(error) {
   }, false);
 }
 
+// №36: доля занятой квоты, после которой store проактивно выселяет
+// производные/восстановимые данные перед записью.
+const QUOTA_EVICT_RATIO = 0.8;
+
+// №36: оценка занятости StorageManager. API необязателен (песочница, старые
+// браузеры, приватный режим) и может бросать — любой сбой даёт null, а не
+// исключение: от оценки не должна зависеть работа журнала.
+export async function estimateQuota({ navigator: navigatorLike } = {}) {
+  try {
+    const storage = navigatorLike && navigatorLike.storage;
+    const estimate = storage && storage.estimate;
+    if (typeof estimate !== 'function') return null;
+    const result = await estimate.call(storage);
+    if (!result || typeof result !== 'object') return null;
+    const usage = Number(result.usage);
+    const quota = Number(result.quota);
+    if (!Number.isFinite(usage) || !Number.isFinite(quota) || quota <= 0 || usage < 0) {
+      return null;
+    }
+    return { usage, quota };
+  } catch (_) {
+    return null;
+  }
+}
+
 function ensureStores(db) {
   for (const [name, def] of Object.entries(STORE_DEFS)) {
     if (db.objectStoreNames.contains(name)) continue;
@@ -89,6 +114,7 @@ export function createDiaryStore({
   name = DB_NAME,
   version = DB_VERSION,
   clock = { now: () => Date.now() },
+  navigator: navigatorLike = (typeof globalThis !== 'undefined' ? globalThis.navigator : null),
 } = {}) {
   let db = null;
   let closed = false;
@@ -137,7 +163,87 @@ export function createDiaryStore({
     return all || [];
   }
 
-  async function commitLocalCreate({ uid, journalId, records = [], outbox = [] } = {}) {
+  async function clearStore(storeName) {
+    const tx = requireDb().transaction(storeName, 'readwrite');
+    const done = txDone(tx);
+    done.catch(() => {});
+    tx.objectStore(storeName).clear();
+    await done;
+  }
+
+  // Квитанции подтверждённых операций восстанавливаются с сервера, поэтому
+  // выселяются первыми среди «не-cache»: старые по acceptedAtMs. Pending и
+  // прочие статусы не трогаем — по ним ещё идёт доставка/сверка.
+  async function deleteAcknowledgedReceipts() {
+    const tx = requireDb().transaction('receipts', 'readwrite');
+    const done = txDone(tx);
+    done.catch(() => {});
+    const store = tx.objectStore('receipts');
+    const all = await requestResult(store.getAll());
+    const acked = (all || [])
+      .filter((item) => item && item.status === 'acknowledged')
+      .sort((a, b) => (Number(a.acceptedAtMs) || 0) - (Number(b.acceptedAtMs) || 0));
+    for (const item of acked) {
+      store.delete([item.uid, item.journalId, item.path]);
+    }
+    await done;
+    return acked.length > 0;
+  }
+
+  async function overQuotaThreshold() {
+    const est = await estimateQuota({ navigator: navigatorLike });
+    if (!est) return false;
+    return est.usage >= est.quota * QUOTA_EVICT_RATIO;
+  }
+
+  // Оценка низкая — можно останавливать каскад. Если оценки нет, не
+  // останавливаемся: после реального QuotaExceededError лучше освободить всё
+  // производное, чем оставить запись падать.
+  async function usageBelowThreshold() {
+    const est = await estimateQuota({ navigator: navigatorLike });
+    if (!est) return false;
+    return est.usage < est.quota * QUOTA_EVICT_RATIO;
+  }
+
+  // №36: порядок выселения — (1) cache (производное), (2) старые
+  // acknowledged-квитанции, (3) importSessions. records и outbox не выселяются
+  // НИКОГДА: это единственная копия истории и очередь доставки.
+  async function evictDerivedData() {
+    let evicted = false;
+    try {
+      await clearStore('cache');
+      evicted = true;
+    } catch (_) { /* пробуем следующий уровень */ }
+    if (evicted && await usageBelowThreshold()) return true;
+    try {
+      if (await deleteAcknowledgedReceipts()) evicted = true;
+    } catch (_) { /* пробуем следующий уровень */ }
+    if (evicted && await usageBelowThreshold()) return true;
+    try {
+      await clearStore('importSessions');
+      evicted = true;
+    } catch (_) { /* исчерпаны доступные уровни */ }
+    return evicted;
+  }
+
+  function isStorageFull(result) {
+    return !!(result && !result.ok && result.error && result.error.code === 'STORAGE_FULL');
+  }
+
+  // Проактивная проверка до записи; при STORAGE_FULL — выселение и ровно один
+  // повтор. Повторный STORAGE_FULL возвращается вызывающему без маскировки.
+  async function withQuotaRecovery(operation) {
+    if (await overQuotaThreshold()) {
+      await evictDerivedData();
+    }
+    const first = await operation();
+    if (!isStorageFull(first)) return first;
+    const evicted = await evictDerivedData();
+    if (!evicted) return first;
+    return operation();
+  }
+
+  async function commitLocalCreateOnce({ uid, journalId, records = [], outbox = [] } = {}) {
     const ids = idsOf({ uid, journalId });
     if (!ids) return fail('INVALID_DATA', 'uid и journalId обязательны', { path: 'scope' });
     if (!Array.isArray(records) || !Array.isArray(outbox)) {
@@ -193,6 +299,10 @@ export function createDiaryStore({
       try { if (tx) tx.abort(); } catch { /* уже завершена */ }
       return mapStorageError(error);
     }
+  }
+
+  function commitLocalCreate(args) {
+    return withQuotaRecovery(() => commitLocalCreateOnce(args));
   }
 
   async function readSnapshot(scope) {
@@ -366,7 +476,7 @@ export function createDiaryStore({
     return item ? item.progress : null;
   }
 
-  async function saveAnalysisDraft({ uid, journalId, draftId, payload } = {}) {
+  async function saveAnalysisDraftOnce({ uid, journalId, draftId, payload } = {}) {
     const ids = idsOf({ uid, journalId });
     if (!ids || typeof draftId !== 'string' || !draftId) {
       return fail('INVALID_DATA', 'saveAnalysisDraft: нужен draftId');
@@ -374,6 +484,7 @@ export function createDiaryStore({
     try {
       const tx = requireDb().transaction('analysisDrafts', 'readwrite');
       const done = txDone(tx);
+      done.catch(() => {});
       tx.objectStore('analysisDrafts').put({
         uid, journalId, draftId, payload, updatedAtMs: clock.now(),
       });
@@ -384,19 +495,32 @@ export function createDiaryStore({
     }
   }
 
+  function saveAnalysisDraft(args) {
+    return withQuotaRecovery(() => saveAnalysisDraftOnce(args));
+  }
+
   async function readAnalysisDrafts({ uid, journalId } = {}) {
     const items = await getAll('analysisDrafts', { uid, journalId });
     return items.map((item) => item.payload);
   }
 
-  async function saveCache({ uid, journalId, key, payload } = {}) {
+  async function saveCacheOnce({ uid, journalId, key, payload } = {}) {
     const ids = idsOf({ uid, journalId });
     if (!ids || typeof key !== 'string') return fail('INVALID_DATA', 'saveCache: нужен key');
-    const tx = requireDb().transaction('cache', 'readwrite');
-    const done = txDone(tx);
-    tx.objectStore('cache').put({ uid, journalId, key, payload, updatedAtMs: clock.now() });
-    await done;
-    return ok(true);
+    try {
+      const tx = requireDb().transaction('cache', 'readwrite');
+      const done = txDone(tx);
+      done.catch(() => {});
+      tx.objectStore('cache').put({ uid, journalId, key, payload, updatedAtMs: clock.now() });
+      await done;
+      return ok(true);
+    } catch (err) {
+      return mapStorageError(err);
+    }
+  }
+
+  function saveCache(args) {
+    return withQuotaRecovery(() => saveCacheOnce(args));
   }
 
   async function readCache({ uid, journalId, key } = {}) {
