@@ -112,7 +112,7 @@ export const CLOUD_SECTIONS = [
     key: STORAGE_KEYS.habits,
     validate: sanitizeCloudHabits,  // было: validCloudHabits
     envelope: false,
-    emptyWins: 'ifLocalEmpty',
+    emptyWins: 'always',
     skipWhenPending: false,
     normalize: normalizeHabits,
     snapshotMerge: mergeSnapshotHabits,

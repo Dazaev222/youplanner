@@ -9,7 +9,7 @@ import { SYNC_TS_KEY, hasData, loadSyncPending, setSyncing } from './core.js';
 import { SECTION_WRITE_TS_KEY, STORAGE_KEYS, loadSectionWriteTs, sectionWriteTsJson } from '../data/storage.js';
 import { MATRIX_STORAGE_KEY, materializePlannerTasks, plannerLoadOrBuildEnvelope, plannerOwnerUid } from '../data/matrix.js';
 import { plannerObserveVersions } from '../data/storage.js';
-import { loadHabits, loadTombstones } from '../data/habits.js';
+import { loadHabits, loadTombstones, pruneResolvedTombstones } from '../data/habits.js';
 import { loadRecords } from '../data/records.js';
 import { loadQaza, loadQazaLog } from '../data/qaza.js';
 import { loadPrayer } from '../data/prayer.js';
@@ -158,6 +158,7 @@ export function applyCloudData(data, ts) {
     const sectionWrites = loadSectionWriteTs();
     const writeTsUpdates = {};
     const stage = [];
+    let appliedHabits = null;
     for (let i = 0; i < CLOUD_SECTIONS.length; i++) {
       const row = CLOUD_SECTIONS[i];
       let value = data[row.name];
@@ -169,15 +170,12 @@ export function applyCloudData(data, ts) {
       }
       if (!row.validate(value)) continue;
       if (pendingSections[row.name]) continue;
-      // Нормализация ДО гейтов пустоты: у tombstones валидатор возвращает
-      // уже очищенный объект, и прежний гейт шёл по очищенному значению
-      // (гейт в applyCloudData). Для fast/qazaLog/sleep порядок не меняет ничего:
-      // их нормализованные объекты непусты тогда же, когда и сырые.
       let stored = row.normalize ? row.normalize(value) : value;
       if (row.emptyWins === 'ifLocalEmpty' && !(hasData(stored) || !hasData(local[row.name]))) continue;
       if (row.emptyWins === 'never' && !hasData(stored)) continue;
       if (row.envelope && !sectionEnvelopeWins(envelopeTs, sectionWrites[row.name], true)) continue;
       if (row.snapshotMerge) stored = row.snapshotMerge(local[row.name], stored, local);
+      if (row.name === 'habits') appliedHabits = stored;
       stage.push({ key: row.key, value: JSON.stringify(stored), section: row.name });
       if (row.writeTs && envelopeTs > 0) writeTsUpdates[row.name] = envelopeTs;
     }
@@ -191,6 +189,7 @@ export function applyCloudData(data, ts) {
     if (writeTsJson) stage.push({ key: SECTION_WRITE_TS_KEY, value: writeTsJson, section: null });
     stage.push({ key: SYNC_TS_KEY, value: String(ts), section: null });
     if (!writeStaged(stage)) return false;
+    if (appliedHabits !== null) pruneResolvedTombstones(appliedHabits);
     cloudApplied = true;
   } finally {
     setSyncing(false);

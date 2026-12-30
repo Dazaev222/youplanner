@@ -277,7 +277,7 @@ function adoptServerHabitsIfLocalEmpty(data) {
   // больше не нужны: висящая метка блокировала бы привоз этой привычки
   // на других устройствах. Надгробия непривезённых — след ещё не виденных
   // сервером удалений — остаются.
-  pruneResolvedTombstones();
+  pruneResolvedTombstones(habits);
   // Список только что сменился, а DOM остался прежним: обновление
   // состояния и перерисовку делает подписчик sync:applied (§11v)
   bus.emit('sync:applied');
@@ -328,11 +328,8 @@ export async function syncFromCloud() {
     if (applyCloudData(data, serverTs) === false) {
       cloudReachable = false;
       unmergedCloudVersion = true;
-    } else {
-      // Снимок применён: привычки, вернувшиеся в списке, надгробий не
-      // заслужили — иначе метки уезжали бы наверх при каждой отправке
-      // и блокировали привоз этой привычки на других устройствах
-      pruneResolvedTombstones();
+      // applyCloudData уже очистил только надгробия привычек, реально
+      // присутствующих в применённом списке.
     }
     return { reachable: true, serverEmpty: false };
   } catch (e) {
@@ -1363,7 +1360,6 @@ export function scheduleSync(options) {
 // только тогда, когда сервер ответил и подтвердил, что он пуст, — иначе
 // пустая таблица честнее выдуманного списка (§13). Запись идёт под
 // saveNormalized, поэтому syncPending она не взводит, а отправку забирает
-// init: узел пуст, значит PUT и так уходит.
 export function settleHabitsAfterSync(result) {
   const reachable = !!result && result.reachable === true;
 

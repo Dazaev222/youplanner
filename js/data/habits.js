@@ -303,11 +303,14 @@ export function clearTombstone(id) {
 // очистки она уехала бы наверх при каждой отправке и блокировала бы привоз
 // привычки на других устройствах — надгробие блокирует привоз всегда,
 // независимо от меток (аудит 2026-12-16, №45).
-export function pruneResolvedTombstones() {
+export function pruneResolvedTombstones(cloudHabits) {
   const tombstones = loadTombstones();
   const ids = Object.keys(tombstones);
   if (ids.length === 0) return;
-  const habits = loadHabits();
+  // При синхронизации очистка допустима только по реально применённому
+  // непустому облачному списку. Пустой список подтверждает отсутствие
+  // привычек, но не подтверждает возврат ни одной из них.
+  const habits = Array.isArray(cloudHabits) ? cloudHabits : loadHabits();
   const present = {};
   for (let i = 0; i < habits.length; i++) {
     const h = habits[i];
