@@ -544,6 +544,7 @@ function quadrantCard(quadrant, list, now) {
   }
 
   const body = el('div', 'matrix-list');
+  body.dataset.scrollKey = quadrant.id;
   for (const task of list) body.appendChild(taskRow(task, now));
   card.appendChild(body);
   return card;
@@ -627,6 +628,7 @@ function renderDetail(host, now) {
   wrap.appendChild(matrixToolbar());
 
   const body = el('div', 'matrix-detail-body');
+  body.dataset.scrollKey = 'detail';
   const list = listForQuadrant(tasks, quadrant.id, now, showDone);
   if (!list.length) {
     body.appendChild(emptyBlock('Нет задач', 'Здесь появятся задачи'));
@@ -667,6 +669,7 @@ function renderArchive(host, now) {
   wrap.appendChild(matrixToolbar({ withArchive: false }));
 
   const body = el('div', 'matrix-detail-body');
+  body.dataset.scrollKey = 'archive';
   if (!archived.length) {
     body.appendChild(emptyBlock('Архив пуст',
       'Сюда попадают снятые задачи — их можно вернуть в матрицу'));
@@ -3164,6 +3167,8 @@ function sameViewKey(a, b) {
 
 // Прокручиваемые контейнеры экрана: сетка (.matrix-list — по одному на
 // квадрант с задачами) и полноэкранные списки detail/archive (.matrix-detail-body).
+// Области прокрутки идентифицируются data-scroll-key: ключ квадранта
+// (q1..q4) или 'detail'/'archive'.
 const SCROLL_CONTAINER_SELECTOR = '.matrix-list, .matrix-detail-body';
 
 function scrollContainersOf(screen) {
@@ -3202,37 +3207,28 @@ function focusSelectorOf(screen, active) {
 }
 
 function saveScrollFocus(screen) {
-  const containers = scrollContainersOf(screen);
   const active = document.activeElement;
   const activeInside = !!(active && typeof screen.contains === 'function' &&
     screen.contains(active));
-  let index = -1;
-  if (activeInside) {
-    for (let i = 0; i < containers.length; i++) {
-      if (typeof containers[i].contains === 'function' && containers[i].contains(active)) {
-        index = i;
-        break;
-      }
-    }
+  const scroll = {};
+  for (const box of scrollContainersOf(screen)) {
+    const key = box.dataset && box.dataset.scrollKey;
+    if (key && Number(box.scrollTop) !== 0) scroll[key] = Number(box.scrollTop);
   }
-  if (index < 0) {
-    for (let i = 0; i < containers.length; i++) {
-      if (Number(containers[i].scrollTop) !== 0) { index = i; break; }
-    }
-  }
-  if (index < 0 && containers.length) index = 0;
   return {
-    containerIndex: index,
-    scrollTop: index >= 0 ? (Number(containers[index].scrollTop) || 0) : 0,
+    scroll: scroll,
     focusSelector: activeInside ? focusSelectorOf(screen, active) : null,
   };
 }
 
 function restoreScrollFocus(screen, saved) {
   if (!saved) return;
-  const containers = scrollContainersOf(screen);
-  const box = saved.containerIndex >= 0 ? containers[saved.containerIndex] : null;
-  if (box) box.scrollTop = saved.scrollTop;
+  for (const box of scrollContainersOf(screen)) {
+    const key = box.dataset && box.dataset.scrollKey;
+    if (key && saved.scroll && saved.scroll[key] !== undefined) {
+      box.scrollTop = saved.scroll[key];
+    }
+  }
   if (saved.focusSelector && typeof screen.querySelector === 'function') {
     const node = screen.querySelector(saved.focusSelector);
     if (node && typeof node.focus === 'function') node.focus();
@@ -3273,7 +3269,7 @@ export function renderMatrixView() {
   }
 
   // №61: тот же экран пересобирается с нуля (tryPatchGrid не сошёлся) —
-  // запоминаем прокрутку активного контейнера и фокус, чтобы вернуть их
+  // запоминаем прокрутку всех контейнеров и фокус, чтобы вернуть их
   // после пересборки. Навигация (viewKey сменился) сбрасывает намеренно.
   const sameView = sameViewKey(viewKey, lastViewKey);
   const saved = sameView ? saveScrollFocus(screen) : null;

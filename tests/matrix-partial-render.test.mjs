@@ -313,6 +313,66 @@ test('№61 пересборка того же экрана сохраняет s
   assert.equal(dom.doc.activeElement.dataset.taskId, 't1');
 });
 
+test('№61 пересборка сохраняет прокрутку каждого квадранта отдельно', () => {
+  const app = loadApp();
+  const dom = installDom(app);
+  seed(app, [
+    task({ id: 't1', title: 'Важная 1', priority: 3, order: 1 }),
+    task({ id: 't3', title: 'Важная 2', priority: 3, order: 2 }),
+    task({ id: 't2', title: 'Обычная', priority: 0, order: 1 }),
+  ]);
+
+  const lists = dom.screen.querySelectorAll('.matrix-list');
+  assert.equal(lists.length, 2, 'два непустых квадранта — два контейнера');
+  lists[0].scrollTop = 120;
+  lists[1].scrollTop = 200;
+
+  // Полная пересборка того же экрана: меняем порядок внутри q2
+  // (tryPatchGrid видит другой order и возвращает false).
+  app.context.saveTasks([
+    task({ id: 't1', title: 'Важная 1', priority: 3, order: 2 }),
+    task({ id: 't3', title: 'Важная 2', priority: 3, order: 1 }),
+    task({ id: 't2', title: 'Обычная', priority: 0, order: 1 }),
+  ]);
+  app.context.renderMatrixView();
+
+  const rebuilt = dom.screen.querySelectorAll('.matrix-list');
+  assert.equal(rebuilt.length, 2);
+  assert.notEqual(rebuilt[0], lists[0], 'смена порядка обязана пересобрать сетку');
+  assert.equal(rebuilt[0].scrollTop, 120, 'прокрутка q2 обязана пережить пересборку');
+  assert.equal(rebuilt[1].scrollTop, 200, 'прокрутка q4 обязана пережить пересборку');
+  assert.equal(rebuilt[0].dataset.scrollKey, 'q2');
+  assert.equal(rebuilt[1].dataset.scrollKey, 'q4');
+});
+
+test('№61 смена набора контейнеров не сдвигает прокрутку по индексу', () => {
+  const app = loadApp();
+  const dom = installDom(app);
+  seed(app, [
+    task({ id: 't1', title: 'Обычная', priority: 0, order: 1 }),
+    task({ id: 't2', title: 'Сделанная', priority: 3, order: 1, done: true }),
+  ]);
+
+  const list = dom.screen.querySelectorAll('.matrix-list')[0];
+  list.scrollTop = 200;
+
+  // showDone включается: перед q4 появляется контейнер q2, индекс q4 сдвигается.
+  dom.screen.querySelectorAll('.matrix-toolbar-done')[0].fire('click');
+  let lists = dom.screen.querySelectorAll('.matrix-list');
+  assert.equal(lists.length, 2, 'с выполненной задачей контейнеров два');
+  assert.equal(lists[0].scrollTop, 0, 'новый контейнер q2 остаётся на нуле');
+  assert.equal(lists[1].scrollTop, 200, 'q4 сохраняет свою прокрутку');
+  assert.equal(lists[0].dataset.scrollKey, 'q2');
+  assert.equal(lists[1].dataset.scrollKey, 'q4');
+
+  // showDone выключается: q2 исчезает, позиция q4 по-прежнему не теряется.
+  dom.screen.querySelectorAll('.matrix-toolbar-done')[0].fire('click');
+  lists = dom.screen.querySelectorAll('.matrix-list');
+  assert.equal(lists.length, 1);
+  assert.equal(lists[0].scrollTop, 200, 'q4 сохраняет прокрутку и при выключении');
+  assert.equal(lists[0].dataset.scrollKey, 'q4');
+});
+
 test('№61 навигация (detail/archive) намеренно сбрасывает scrollTop и фокус', () => {
   const app = loadApp();
   const dom = installDom(app);
