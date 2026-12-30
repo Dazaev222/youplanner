@@ -187,7 +187,12 @@
 // v72 (v71 -> v72): дневник вынесен из js/harness в js/diary и js/diary-ui,
 // PWA-пульт Harness удалён — его модули, стили и записи precache убраны.
 // Состав и пути ASSETS изменены, поэтому старый кэш должен вытесниться.
-const CACHE = 'youplanner-v72';
+// v73 (v72 -> v73): подъём CACHE после изменений файлов ASSETS, ушедших в
+// main после v72: возврат удалённых привычек (habitsInitialized, фильтр
+// надгробий и пустого habits, sanitizeCloudHabits/Records), сохранение
+// scroll/focus матрицы (№61) и прочие правки sync/привычек/матрицы.
+// Состав ASSETS не менялся, но старые байты должны вытесниться.
+const CACHE = 'youplanner-v73';
 // Иконки — все из manifest.json: отсутствующая в кэше иконка ломала бы
 // офлайн-установку PWA (аудит 2026-10-31: icon-512.png не кэшировался)
 const ASSETS = ['./', './index.html', './manifest.json', './icon-180.png', './icon-512.png', './icon.svg',
