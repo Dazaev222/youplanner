@@ -1362,8 +1362,11 @@ export function scheduleSync(options) {
 // saveNormalized, поэтому syncPending она не взводит, а отправку забирает
 export function settleHabitsAfterSync(result) {
   const reachable = !!result && result.reachable === true;
+  const previouslyInitialized = localStorage.getItem(STORAGE_KEYS.habitsInitialized) === '1';
+  const hasPriorTombstones = Object.keys(loadTombstones()).length > 0;
 
-  if (reachable && result.serverEmpty && !hasData(loadHabits())) {
+  if (reachable && result.serverEmpty && !hasData(loadHabits()) &&
+      !previouslyInitialized && !hasPriorTombstones) {
     const defaults = DEFAULT_HABITS.map(function (h) { return defaultHabit(h.id); });
     saveNormalized(function () { saveHabits(defaults); });
     markMigration('press');

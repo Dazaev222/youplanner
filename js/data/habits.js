@@ -83,6 +83,7 @@ export function loadHabits() {
 }
 export function saveHabits(habits) {
   if (!safeSetItem(STORAGE_KEYS.habits, JSON.stringify(habits))) return false;
+  safeSetItem(STORAGE_KEYS.habitsInitialized, '1');
   if (!normalizing) markSyncPending('habits');
   bus.emit('data:changed');
   return true;

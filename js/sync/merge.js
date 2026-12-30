@@ -964,7 +964,8 @@ export function mergeCloudIntoLocal(local, cloud, opts) {
         // снимком — он только что принят к слиянию, его метки — часть
         // одного решения.
         const value = cloud[row.name];
-        if (row.validate(value)) {
+        if (row.validate(value) &&
+            (hasData(value) || !hasData(local.habits) || hasData(local.tombstones))) {
           merged[row.name] = mergeHabitsById(local.habits, value, !pendingSections.habits, {
             tombstones: tombstonesForMerge,
           });

@@ -11,6 +11,8 @@ import { validHabitArchiveActorId } from './habit-archive.js';
 export const STORAGE_KEYS = {
   habits: 'youplanner.habits',
   records: 'youplanner.records',
+  // Факт, что раздел привычек уже был записан хотя бы один раз.
+  habitsInitialized: 'youplanner.habits.initialized',
   // Ключ снятого раздела задач: нужен только миграции migrateDropTasks(),
   // которая один раз удаляет старые данные задач с устройства.
   tasks: 'youplanner.tasks',

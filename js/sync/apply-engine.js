@@ -171,13 +171,15 @@ export function applyCloudData(data, ts) {
       if (!row.validate(value)) continue;
       if (pendingSections[row.name]) continue;
       let stored = row.normalize ? row.normalize(value) : value;
-      if (row.emptyWins === 'ifLocalEmpty' && !(hasData(stored) || !hasData(local[row.name]))) continue;
+      if (row.emptyWins === 'ifLocalEmpty' &&
+          !(hasData(stored) || !hasData(local[row.name]) ||
+            (row.name === 'habits' && hasData(local.tombstones)))) continue;
       if (row.emptyWins === 'never' && !hasData(stored)) continue;
       if (row.envelope && !sectionEnvelopeWins(envelopeTs, sectionWrites[row.name], true)) continue;
       if (row.snapshotMerge) stored = row.snapshotMerge(local[row.name], stored, local);
       if (row.name === 'habits') appliedHabits = stored;
-      stage.push({ key: row.key, value: JSON.stringify(stored), section: row.name });
       if (row.writeTs && envelopeTs > 0) writeTsUpdates[row.name] = envelopeTs;
+      stage.push({ key: row.key, value: JSON.stringify(stored), section: row.name });
     }
     const plannerStage = planPlannerApply(data.plannerV1);
     if (plannerStage) {
