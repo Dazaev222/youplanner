@@ -969,6 +969,7 @@ export async function submitDiaryAnalysis(request) {
     requestId: request ? request.requestId : undefined,
     maxEventsPerChunk: request ? request.maxEventsPerChunk : undefined,
     maxChunks: request ? request.maxChunks : undefined,
+    maxChunkBytes: request ? request.maxChunkBytes : undefined,
   });
   if (!contextResult.ok) {
     return contextResult;

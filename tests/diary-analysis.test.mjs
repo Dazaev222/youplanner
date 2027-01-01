@@ -179,6 +179,199 @@ test('planAnalysisChunks: превышение бюджета — ANALYSIS_TOO_L
   assert.equal(planned.error.details.requiredChunks, 3);
 });
 
+// ── Байтовый бюджет промпта порции (№67) ────────────────────────────────────
+// 200 событий с длинными причинами на кириллице (2 байта на символ) выросли
+// за 1 MiB и без проверки ушли бы провайдеру. Бюджет — UTF-8 байты промпта
+// порции, лимит LIMITS.analysisBytes (1 MiB), код ANALYSIS_TOO_LARGE,
+// retryable: false, отказ до платного запроса.
+
+test('planAnalysisChunks: порция больше байтового бюджета — ANALYSIS_TOO_LARGE до запросов', async () => {
+  const snap = snapshot({
+    events: Object.fromEntries([1, 2, 3].map((n) => [
+      `event-${n}`, event(`event-${n}`, n),
+    ])),
+    triggerCreations: { 'trigger-stress': trigger('trigger-stress', 'Стресс') },
+  });
+  const dataset = (await buildAnalysisDataset({ snapshot: snap, nowMs: T0 + 4 * DAY })).value;
+
+  const planned = planAnalysisChunks(dataset, { maxChunkBytes: 300 });
+  assert.equal(planned.ok, false);
+  assert.equal(planned.error.code, 'ANALYSIS_TOO_LARGE');
+  assert.equal(planned.error.retryable, false, 'бюджет автоматически не повторяется');
+  assert.equal(planned.error.details.chunkIndex, 0, 'отказ по первой же порции');
+  assert.equal(planned.error.details.limit, 'analysisBytes');
+  assert.equal(planned.error.details.max, 300);
+  assert.ok(planned.error.details.bytes > planned.error.details.max,
+    JSON.stringify(planned.error.details));
+  assert.equal(planned.value, undefined, 'плана при отказе нет');
+});
+
+test('planAnalysisChunks: граница байтового бюджета — ровно в бюджете допустимо', async () => {
+  const snap = snapshot({
+    events: Object.fromEntries([1, 2, 3].map((n) => [
+      `event-${n}`, event(`event-${n}`, n),
+    ])),
+    triggerCreations: { 'trigger-stress': trigger('trigger-stress', 'Стресс') },
+  });
+  const dataset = (await buildAnalysisDataset({ snapshot: snap, nowMs: T0 + 4 * DAY })).value;
+
+  const free = planAnalysisChunks(dataset, { maxChunkBytes: 10 * 1024 * 1024 });
+  assert.equal(free.ok, true, JSON.stringify(free.error));
+  const bytes = free.value.chunks[0].bytes;
+  assert.ok(Number.isSafeInteger(bytes) && bytes > 0, 'байты порции посчитаны и приложены');
+
+  const atLimit = planAnalysisChunks(dataset, { maxChunkBytes: bytes });
+  assert.equal(atLimit.ok, true, JSON.stringify(atLimit.error));
+  assert.equal(atLimit.value.chunks[0].bytes, bytes, 'граница включительно, как у analysisSizeError');
+
+  const over = planAnalysisChunks(dataset, { maxChunkBytes: bytes - 1 });
+  assert.equal(over.ok, false);
+  assert.equal(over.error.code, 'ANALYSIS_TOO_LARGE');
+  assert.equal(over.error.details.chunkIndex, 0);
+  assert.equal(over.error.details.bytes, bytes);
+  assert.equal(over.error.details.max, bytes - 1);
+});
+
+test('planAnalysisChunks: бюджет в UTF-8 байтах, а не в символах (кириллица)', async () => {
+  const snapCyr = snapshot({
+    events: { 'event-1': event('event-1', 1, { reason: 'Я'.repeat(400) }) },
+    triggerCreations: { 'trigger-stress': trigger('trigger-stress', 'Стресс') },
+  });
+  const datasetCyr = (await buildAnalysisDataset({ snapshot: snapCyr, nowMs: T0 + 2 * DAY })).value;
+  const snapLat = snapshot({
+    events: { 'event-1': event('event-1', 1, { reason: 'a'.repeat(400) }) },
+    triggerCreations: { 'trigger-stress': trigger('trigger-stress', 'Стресс') },
+  });
+  const datasetLat = (await buildAnalysisDataset({ snapshot: snapLat, nowMs: T0 + 2 * DAY })).value;
+
+  const cyrFree = planAnalysisChunks(datasetCyr, { maxChunkBytes: 10 * 1024 * 1024 });
+  assert.equal(cyrFree.ok, true, JSON.stringify(cyrFree.error));
+  const latFree = planAnalysisChunks(datasetLat, { maxChunkBytes: 10 * 1024 * 1024 });
+  assert.equal(latFree.ok, true, JSON.stringify(latFree.error));
+  const cyrBytes = cyrFree.value.chunks[0].bytes;
+  const latBytes = latFree.value.chunks[0].bytes;
+  // Текст причины входит в payload порции (events и частоты статистики), но
+  // весь остальной промпт у двух датасетов одинаков: кириллица байтово тяжелее
+  assert.ok(cyrBytes > latBytes, JSON.stringify({ cyrBytes, latBytes }));
+
+  // Если бы счёт вёлся по символам UTF-16, проверка оставалась бы честной
+  // только для латиницы — проверяем, что кириллическая порция с тем же числом
+  // событий за лимит latBytes не проходит
+  const lat = planAnalysisChunks(datasetLat, { maxChunkBytes: latBytes });
+  assert.equal(lat.ok, true, JSON.stringify(lat.error), 'латиница — ровно в бюджете');
+  const cyr = planAnalysisChunks(datasetCyr, { maxChunkBytes: latBytes });
+  assert.equal(cyr.ok, false);
+  assert.equal(cyr.error.code, 'ANALYSIS_TOO_LARGE');
+  assert.equal(cyr.error.details.bytes, cyrBytes);
+  assert.equal(cyr.error.details.max, latBytes);
+});
+
+test('chunkPromptBytes: байты UTF-8, а не символы (кириллица ×2, эмодзи ×4)', async () => {
+  const { chunkPromptBytes } = await import('../js/diary/analysis.js');
+  const baseChunk = {
+    index: 0,
+    eventIds: ['event-1'],
+    completeness: { status: 'complete' },
+  };
+  const lat = chunkPromptBytes({
+    ...baseChunk,
+    events: [{ eventId: 'event-1', reason: 'a'.repeat(400) }],
+  });
+  const cyr = chunkPromptBytes({
+    ...baseChunk,
+    events: [{ eventId: 'event-1', reason: 'Я'.repeat(400) }],
+  });
+  assert.equal(cyr - lat, 400, 'кириллица — 2 байта на символ: +400 байт на те же 400 символов');
+
+  // 100 эмодзи — это 100 символов, но 4 байта на суррогатную пару:
+  // 400 байт, как у 400 латинских символов
+  const emoji = chunkPromptBytes({
+    ...baseChunk,
+    events: [{ eventId: 'event-1', reason: '\u{1F600}'.repeat(100) }],
+  });
+  assert.equal(emoji, lat, 'эмодзи — 4 байта на пару: 100 эмодзи стоят как 400 латинских букв');
+});
+
+test('requestAnalysis: посчитанные байты порции равны байтам промпта у провайдера', async () => {
+  const snap = snapshot({
+    events: Object.fromEntries([1, 2, 3].map((n) => [
+      `event-${n}`, event(`event-${n}`, n),
+    ])),
+    triggerCreations: { 'trigger-stress': trigger('trigger-stress', 'Стресс') },
+  });
+  const dataset = (await buildAnalysisDataset({ snapshot: snap, nowMs: T0 + 4 * DAY })).value;
+  const plan = planAnalysisChunks(dataset);
+  assert.equal(plan.ok, true, JSON.stringify(plan.error));
+
+  const calls = [];
+  const result = await requestAnalysis({
+    dataset,
+    provider: providerReturning(proposal(), calls),
+    keyStore: { getKey: async () => 'sk-live-secret-123' },
+    clock: { now: () => T0 + 4 * DAY },
+    crypto: globalThis.crypto,
+  });
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(calls.length, plan.value.chunks.length, 'по запросу на порцию');
+  const { utf8Length } = await import('../js/diary/schema.js');
+  for (let i = 0; i < calls.length; i += 1) {
+    const messages = calls[i].messages;
+    const sent = utf8Length(messages[0].content) + utf8Length(messages[1].content);
+    assert.equal(sent, plan.value.chunks[i].bytes,
+      `порция #${i}: счётчик байтов равен отправленному промпту`);
+    assert.equal(Buffer.byteLength(messages[0].content + messages[1].content),
+      plan.value.chunks[i].bytes,
+      `порция #${i}: байты совпадают с Buffer.byteLength`);
+  }
+});
+
+test('requestAnalysis: превышение байтового бюджета — ANALYSIS_TOO_LARGE без платных запросов', async () => {
+  const snap = snapshot({
+    events: { 'event-1': event('event-1', 1) },
+    triggerCreations: { 'trigger-stress': trigger('trigger-stress', 'Стресс') },
+  });
+  const dataset = (await buildAnalysisDataset({ snapshot: snap, nowMs: T0 + 2 * DAY })).value;
+  let called = 0;
+  const result = await requestAnalysis({
+    dataset,
+    provider: { model: 'test', async complete() { called += 1; return { ok: true, value: { text: '{}' } }; } },
+    keyStore: { getKey: async () => 'sk-test' },
+    maxChunkBytes: 100,
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, 'ANALYSIS_TOO_LARGE');
+  assert.equal(result.error.retryable, false);
+  assert.equal(called, 0, 'платный запрос не выполнялся');
+});
+
+test('planAnalysisChunks: maxChunkBytes не положительное целое — INVALID_DATA limits', async () => {
+  const snap = snapshot({
+    events: { 'event-1': event('event-1', 1) },
+    triggerCreations: { 'trigger-stress': trigger('trigger-stress', 'Стресс') },
+  });
+  const dataset = (await buildAnalysisDataset({ snapshot: snap, nowMs: T0 + 2 * DAY })).value;
+  for (const bad of [0, -1, 1.5, Number.NaN]) {
+    const planned = planAnalysisChunks(dataset, { maxChunkBytes: bad });
+    assert.equal(planned.ok, false, String(bad));
+    assert.equal(planned.error.code, 'INVALID_DATA', String(bad));
+    assert.equal(planned.error.details.path, 'limits', String(bad));
+  }
+});
+
+test('requestAnalysis сервиса прокидывает maxChunkBytes в план порций', async () => {
+  const { service, clock } = await makeAnalyzedDevice();
+  assert.equal((await service.initializeDiary({ duration: '10:00', timeZone: 'Europe/Moscow' })).ok, true);
+  const created = await service.createTrigger({ name: 'Стресс' });
+  assert.equal(created.ok, true);
+  clock.now = () => T0 + DAY;
+  assert.equal((await service.confirmRelapse({ reason: 'Стресс', triggerId: created.value.trigger.triggerId })).ok, true);
+
+  const requested = await service.requestAnalysis({ maxChunkBytes: 100 });
+  assert.equal(requested.ok, false);
+  assert.equal(requested.error.code, 'ANALYSIS_TOO_LARGE');
+  assert.equal(requested.error.details.chunkIndex, 0);
+});
+
 test('validateAnalysisProposal: некорректный JSON, лишние поля и неизвестные ID отклоняются', () => {
   const context = { eventIds: ['event-1'], triggerIds: ['trigger-stress'] };
 

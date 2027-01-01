@@ -226,6 +226,7 @@ export function createDiaryService({
         model: options.model,
         maxEventsPerChunk: options.maxEventsPerChunk,
         maxChunks: options.maxChunks,
+        maxChunkBytes: options.maxChunkBytes,
       });
       if (!requested.ok) return requested;
       const draft = requested.value.draft;

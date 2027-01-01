@@ -156,6 +156,9 @@ export function buildDiaryContext(dataset, options) {
       ? opts.maxEventsPerChunk
       : ANALYSIS_LIMITS.maxEventsPerChunk,
     maxChunks: typeof opts.maxChunks === 'number' ? opts.maxChunks : ANALYSIS_LIMITS.maxChunks,
+    maxChunkBytes: typeof opts.maxChunkBytes === 'number'
+      ? opts.maxChunkBytes
+      : ANALYSIS_LIMITS.maxChunkBytes,
   });
   if (!budget.ok) return budget;
 

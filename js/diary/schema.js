@@ -472,7 +472,7 @@ export function validateChanges(type, rawChanges) {
 
 const COMPLETENESS_VALUES = ['complete', 'partial', 'unknown'];
 
-function utf8Length(text) {
+export function utf8Length(text) {
   let bytes = 0;
   for (let i = 0; i < text.length; i += 1) {
     const code = text.charCodeAt(i);
